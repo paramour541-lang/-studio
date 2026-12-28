@@ -1,0 +1,21 @@
+STROYKIT Content Studio v1.1 — local verification, 2026-12-28
+
+1) unittest discover: 55/55 passed.
+2) Python compileall: passed for server.py, content_studio.py, supabase_adapter.py, live_research.py, profile_strategy.py, video_analytics.py.
+3) Node.js syntax check: passed for inline JS from studio.html.
+4) Browser integration smoke (mocked HTTP responses): passed
+   - create a new idea;
+   - select pain and product;
+   - request and choose scenario direction;
+   - approve preproduction;
+   - complete four production QA checks and approve;
+   - approve publication;
+   - open factual analysis with no synthetic metrics;
+   - no JavaScript page errors.
+5) Existing Audience Graph tests: included in passing suite.
+
+Not yet verified in production:
+- actual Supabase studio_migration.sql execution;
+- persistence against user's live Supabase project;
+- current GitHub branch and Render deployment;
+- actual social analytics import from a real platform export.

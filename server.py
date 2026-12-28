@@ -1,0 +1,228 @@
+"""Private STROYKIT Audience Graph dashboard.
+
+All app and data endpoints require HTTP Basic authentication.
+Supabase credentials remain server-side.
+"""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from supabase_adapter import Supabase
+from live_research import LiveResearch
+from profile_strategy import build_profile_strategy
+from video_analytics import normalize_rows, summarize, validate_change_proposal
+from content_studio import catalog as studio_catalog, clean_idea, scenario_drafts, validate_stage, STAGES, next_stage, factual_analysis
+import base64, binascii, hmac, json, os, re, uuid, urllib.parse
+
+MAX_BODY = 2_000_000
+
+class Handler(BaseHTTPRequestHandler):
+    def respond(self, data, status=200, content_type='application/json; charset=utf-8', extra_headers=None):
+        if isinstance(data, (dict, list)):
+            data = json.dumps(data, ensure_ascii=False).encode('utf-8')
+        elif isinstance(data, str):
+            data = data.encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', content_type)
+        self.send_header('Cache-Control', 'no-store, private')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        for key, val in (extra_headers or {}).items(): self.send_header(key, val)
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        if self.command != 'HEAD': self.wfile.write(data)
+
+    def send_json(self, obj, status=200): self.respond(obj, status)
+
+    def authenticate(self):
+        username=os.environ.get('DASHBOARD_USER','stroykit'); password=os.environ.get('DASHBOARD_PASSWORD','')
+        if not password or len(password)<20:
+            self.send_json({'error':'Dashboard authentication is not configured'},503); return False
+        header=self.headers.get('Authorization',''); authorized=False
+        if header.startswith('Basic ') and len(header)<1024:
+            try:
+                decoded=base64.b64decode(header[6:].strip(),validate=True).decode('utf-8')
+                supplied_user,supplied_password=decoded.split(':',1)
+                authorized=hmac.compare_digest(supplied_user,username) and hmac.compare_digest(supplied_password,password)
+            except (ValueError,UnicodeDecodeError,binascii.Error): pass
+        if not authorized:
+            self.respond({'error':'Authentication required'},401,extra_headers={'WWW-Authenticate':'Basic realm="STROYKIT Audience Graph", charset="UTF-8"'})
+        return authorized
+
+    def read_payload(self):
+        length=int(self.headers.get('Content-Length','0'))
+        if length<=0 or length>MAX_BODY: raise ValueError('invalid length')
+        payload=json.loads(self.rfile.read(length))
+        if not isinstance(payload,dict): raise ValueError('invalid object')
+        return payload
+
+    def do_HEAD(self):
+        path=urllib.parse.urlsplit(self.path).path
+        if path in ('/healthz','/'): return self.respond(b'',200,'text/plain; charset=utf-8')
+        if not self.authenticate(): return
+        return self.send_json({'error':'not found'},404)
+
+    def do_GET(self):
+        path=urllib.parse.urlsplit(self.path).path
+        if path=='/healthz': return self.send_json({'status':'ok'})
+        if not self.authenticate(): return
+        if path=='/studio':
+            data=Path(__file__).with_name('studio.html').read_bytes()
+            return self.respond(data,content_type='text/html; charset=utf-8')
+        if path=='/studio/api/catalog': return self.send_json(studio_catalog())
+        if path=='/':
+            data=Path(__file__).with_name('index.html').read_bytes()
+            return self.respond(data,content_type='text/html; charset=utf-8')
+        try:
+            db=Supabase()
+            if path=='/studio/api/projects':
+                rows=db.all('studio_projects',limit=400)
+                return self.send_json({'projects':rows,'count':len(rows)})
+            detail=re.fullmatch(r'/studio/api/projects/([0-9a-fA-F-]{36})',path)
+            if detail:
+                rows=db.request('studio_projects',{'id':'eq.'+detail.group(1),'select':'*','limit':1}) or []
+                if not rows:return self.send_json({'error':'Проект не найден'},404)
+                events=db.request('studio_events',{'project_id':'eq.'+detail.group(1),'select':'*','order':'created_at.desc','limit':100}) or []
+                return self.send_json({'project':rows[0],'events':events})
+            metric_match=re.fullmatch(r'/studio/api/projects/([0-9a-fA-F-]{36})/metrics',path)
+            if metric_match:
+                rows=db.all('video_metrics',limit=2000)
+                return self.send_json(factual_analysis(rows,metric_match.group(1)))
+            if path in ('/trait-catalog','/graph','/storage-status'):
+                data=db.graph(); live=LiveResearch(data)
+                if path=='/trait-catalog': return self.send_json(live.catalog())
+                if path=='/graph': return self.send_json(data)
+                return self.send_json({'mode':'supabase','nodes':len(data['nodes']),'edges':len(data['edges']),'recommendations':'live'})
+            if path=='/video-metrics':
+                rows=db.all('video_metrics',limit=2000)
+                return self.send_json({'records':len(rows),'items':rows,'summary':summarize(rows)})
+            if path=='/change-proposals':
+                rows=db.all('rule_change_proposals',limit=500)
+                return self.send_json({'records':len(rows),'items':rows})
+            return self.send_json({'error':'not found'},404)
+        except Exception:
+            self.log_error('Supabase read failed (details suppressed)')
+            return self.send_json({'error':'Supabase unavailable or migration is not installed'},503)
+
+    def do_POST(self):
+        if not self.authenticate(): return
+        path=urllib.parse.urlsplit(self.path).path
+        try: payload=self.read_payload()
+        except (ValueError,UnicodeDecodeError,json.JSONDecodeError): return self.send_json({'error':'invalid request'},400)
+        if path=='/studio/api/drafts':
+            try:return self.send_json(scenario_drafts(payload.get('idea')))
+            except ValueError as exc:return self.send_json({'error':str(exc)},400)
+        if path=='/studio/api/projects':
+            try:
+                idea=clean_idea(payload.get('idea'))
+                project_id=str(uuid.uuid4())
+                row={'id':project_id,'title':idea['title'],'product_id':idea['product_id'],
+                     'pain_code':idea['pain_code'],'problem':idea['problem'],
+                     'portrait_refs':idea['portrait_refs'],'stage':'preproduction',
+                     'idea':idea,'preproduction':{},'production':{},'publication':{},'analysis':{}}
+                db=Supabase();db.add('studio_projects',[row])
+                db.add('studio_events',[{'id':str(uuid.uuid4()),'project_id':project_id,'event_type':'created',
+                  'stage':'idea','summary':'Идея создана; портретная матрица не менялась.','snapshot':idea}])
+                return self.send_json({'project':row},201)
+            except ValueError as exc:return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('Studio project creation failed')
+                return self.send_json({'error':'Не удалось сохранить проект. Проверьте studio_migration.sql.'},503)
+        cycle_match=re.fullmatch(r'/studio/api/projects/([0-9a-fA-F-]{36})/new-cycle',path)
+        if cycle_match:
+            try:
+                db=Supabase();previous=db.request('studio_projects',{'id':'eq.'+cycle_match.group(1),'select':'*','limit':1}) or []
+                if not previous:return self.send_json({'error':'Проект не найден'},404)
+                last=previous[0]
+                if last['stage']!='analysis': return self.send_json({'error':'Сначала завершите цикл анализа'},409)
+                idea=clean_idea(payload.get('idea') or last['idea'])
+                new_id=str(uuid.uuid4());cycle=int(last.get('cycle') or 1)+1
+                row={'id':new_id,'title':idea['title'],'product_id':idea['product_id'],
+                  'pain_code':idea['pain_code'],'problem':idea['problem'],
+                  'portrait_refs':idea['portrait_refs'],'stage':'preproduction',
+                  'idea':idea,'parent_project_id':last['id'],'cycle':cycle}
+                db.add('studio_projects',[row])
+                db.add('studio_events',[{'id':str(uuid.uuid4()),'project_id':new_id,'event_type':'new_cycle',
+                  'stage':'idea','summary':'Новый цикл создан из анализа предыдущего; правила не изменены.',
+                  'snapshot':{'previous_project_id':last['id'],'previous_analysis':last.get('analysis') or {}}}])
+                return self.send_json({'project':row},201)
+            except ValueError as exc:return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('Studio cycle creation failed')
+                return self.send_json({'error':'Не удалось открыть новый цикл'},503)
+        if path=='/profile-strategy':
+            try: return self.send_json(build_profile_strategy(payload))
+            except ValueError as exc: return self.send_json({'error':str(exc)},400)
+        if path=='/video-metrics/import':
+            try:
+                rows=normalize_rows(payload.get('rows'),payload.get('source_file'))
+                db=Supabase(); db.add('video_metrics',rows)
+                return self.send_json({'accepted':len(rows),'source':'platform_export_or_api','summary':summarize(rows),'note':'Rows are stored as factual platform snapshots; absent metrics remain null.'},201)
+            except ValueError as exc: return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('Video metrics import failed')
+                return self.send_json({'error':'Could not store metrics. Check that the Supabase analytics migration has been applied.'},503)
+        if path=='/change-proposals':
+            try:
+                proposal=validate_change_proposal(payload)
+                proposal['id']=str(uuid.uuid4())
+                db=Supabase(); db.add('rule_change_proposals',[proposal])
+                return self.send_json({'proposal':proposal,'note':'No constructor rule has changed. User approval is required.'},201)
+            except ValueError as exc: return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('Change proposal creation failed')
+                return self.send_json({'error':'Could not store proposal. Check the Supabase analytics migration.'},503)
+        if path in ('/recommend','/retrieve','/quick-recommend'):
+            try:
+                live=LiveResearch(Supabase().graph())
+                if path=='/quick-recommend': result=live.quick_recommend(payload)
+                elif path=='/retrieve': result=live.retrieve(payload.get('traits'))
+                else: result=live.recommend(payload)
+                return self.send_json(result)
+            except (TypeError,ValueError): return self.send_json({'error':'invalid request; refresh catalog'},400)
+            except Exception:
+                self.log_error('Graph recommendation failed')
+                return self.send_json({'error':'Supabase unavailable'},503)
+        return self.send_json({'error':'not found'},404)
+
+    def do_PATCH(self):
+        if not self.authenticate(): return
+        path=urllib.parse.urlsplit(self.path).path
+        match_studio=re.fullmatch(r'/studio/api/projects/([0-9a-fA-F-]{36})',path)
+        if match_studio:
+            try:
+                db=Supabase();project_id=match_studio.group(1)
+                rows=db.request('studio_projects',{'id':'eq.'+project_id,'select':'*','limit':1}) or []
+                if not rows:return self.send_json({'error':'Проект не найден'},404)
+                project=rows[0];payload=self.read_payload();stage=payload.get('stage')
+                if stage not in STAGES:return self.send_json({'error':'Некорректный этап'},400)
+                if STAGES.index(stage)>STAGES.index(project['stage']):return self.send_json({'error':'Нельзя пропустить этап цикла'},409)
+                value=clean_idea(payload.get('data')) if stage=='idea' else validate_stage(stage,payload.get('data'))
+                updates={stage:value,'updated_at':__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat()}
+                if stage=='idea':
+                    updates.update(title=value['title'],product_id=value['product_id'],pain_code=value['pain_code'],problem=value['problem'],portrait_refs=value['portrait_refs'])
+                if value.get('approved') is True and stage==project['stage']:
+                    updates['stage']=next_stage(stage)
+                db.update('studio_projects',updates,{'id':'eq.'+project_id})
+                db.add('studio_events',[{'id':str(uuid.uuid4()),'project_id':project_id,'event_type':'approved' if value.get('approved') else 'saved',
+                  'stage':stage,'summary':'Этап утверждён' if value.get('approved') else 'Черновик этапа сохранён','snapshot':value}])
+                return self.send_json({'saved':True,'stage':updates.get('stage',project['stage']),'approved':bool(value.get('approved'))})
+            except ValueError as exc:return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('Studio update failed')
+                return self.send_json({'error':'Не удалось обновить проект'},503)
+        match=re.fullmatch(r'/change-proposals/([0-9a-fA-F-]{36})/(approve|reject)',path)
+        if not match: return self.send_json({'error':'not found'},404)
+        proposal_id,decision=match.groups()
+        try:
+            values={'status':'approved_for_implementation' if decision=='approve' else 'rejected'}
+            if decision=='approve': values['approved_at']=__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat()
+            rows=Supabase().update('rule_change_proposals',values,{'id':'eq.'+proposal_id})
+            return self.send_json({'id':proposal_id,'status':values['status'],'updated':rows})
+        except Exception:
+            self.log_error('Proposal decision failed')
+            return self.send_json({'error':'Could not update proposal. Check migration and proposal ID.'},503)
+
+if __name__=='__main__':
+    port=int(os.environ.get('PORT','8765'))
+    ThreadingHTTPServer(('0.0.0.0',port),Handler).serve_forever()
