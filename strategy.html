@@ -55,7 +55,13 @@ function status(s,bad=false){$('status').textContent=s;$('status').style.color=b
 async function load(){
  $('compose').disabled=true;
  try{
-  const result=await api('/studio/api/problem-bank');
+  let result;
+  try {
+    result=await api('/studio/api/problem-bank');
+  } catch(e) {
+    result=await api('/studio/api/problem-bank/seed-preview');
+    status('Supabase недоступна: показаны исходные редакционные кандидаты из матрицы.',true);
+  }
   problems=result.items||[];
   $('problem').innerHTML=problems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.id)+' · '+esc(p.situation)+'</option>').join('');
   $('compose').disabled=!problems.length;
