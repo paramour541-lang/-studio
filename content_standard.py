@@ -47,7 +47,7 @@ def _str(v: Any) -> str:
 def _substantial(v: Any, minimum: int=20) -> bool:
     return len(_str(v)) >= minimum
 
-def inspect_project(project: dict, observations: dict | None = None, video_inspected: bool=False) -> dict:
+def inspect_project(project: dict, observations: dict | None = None, video_inspected: bool=False, external_video: bool=False) -> dict:
     """No imagined inspection of MP4.
 
     Structural presence can be checked automatically. Semantic/video quality is NOT_CHECKED
@@ -96,8 +96,11 @@ def inspect_project(project: dict, observations: dict | None = None, video_inspe
         status="not_checked"
         note="Нужна содержательная проверка сценария или видеодоказательство; автопрохождение запрещено."
         evidence=""
-        if not prerequisites[cid]:
-            if definition["phase"]=="production" and not video_inspected:
+        if not prerequisites[cid] and not (external_video and isinstance(obs,dict)):
+            if external_video:
+                status="not_checked"
+                note="Внешнее видео: нет достаточного доказательства по выборочным кадрам."
+            elif definition["phase"]=="production" and not video_inspected:
                 status="not_checked"
                 note="Проверка ждёт готовый MP4 и достоверный анализ кадров или звука."
             else:
