@@ -12,6 +12,7 @@ from video_analytics import normalize_rows, summarize, validate_change_proposal
 from content_studio import catalog as studio_catalog, clean_idea, scenario_drafts, validate_stage, STAGES, next_stage, factual_analysis
 from problem_bank import seed_problems, summarize_bank
 from autonomous_editor import preview as autopilot_preview, eligible as autopilot_eligible, idea_from_problem, full_preproduction
+from revision_engine import plan_revision, build_revision, MODES as REVISION_MODES
 import base64, binascii, hmac, json, os, re, uuid, urllib.parse
 
 MAX_BODY = 2_000_000
@@ -77,6 +78,9 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/studio/autopilot':
             data=Path(__file__).with_name('autopilot.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
+        if path=='/studio/revise':
+            data=Path(__file__).with_name('revise.html').read_bytes()
+            return self.respond(data,content_type='text/html; charset=utf-8')
         if path=='/studio/api/problem-bank/seed-preview':
             rows=seed_problems()
             return self.send_json({'items':rows, **summarize_bank(rows), 'note':'Это редакционные кандидаты из матрицы, не подтверждённые факты о покупателях.'})
@@ -136,6 +140,52 @@ class Handler(BaseHTTPRequestHandler):
         path=urllib.parse.urlsplit(self.path).path
         try: payload=self.read_payload()
         except (ValueError,UnicodeDecodeError,json.JSONDecodeError): return self.send_json({'error':'invalid request'},400)
+        if path=='/studio/api/revisions/preview':
+            source_id=payload.get('source_id')
+            if not isinstance(source_id,str) or not re.fullmatch(r'[0-9a-fA-F-]{36}',source_id):
+                return self.send_json({'error':'Выберите исходный проект Content Studio'},400)
+            try:
+                db=Supabase()
+                rows=db.request('studio_projects',{'id':'eq.'+source_id,'select':'*','limit':1}) or []
+                if not rows:return self.send_json({'error':'Исходный проект не найден'},404)
+                try: metrics=db.all('video_metrics',limit=2000)
+                except Exception: metrics=[]
+                return self.send_json(plan_revision(rows[0],metrics))
+            except ValueError as exc:return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('Revision preview failed (details suppressed)')
+                return self.send_json({'error':'Не удалось подготовить варианты переработки'},503)
+        if path=='/studio/api/revisions/create':
+            source_id=payload.get('source_id');mode=payload.get('mode')
+            if not isinstance(source_id,str) or not re.fullmatch(r'[0-9a-fA-F-]{36}',source_id) or mode not in REVISION_MODES:
+                return self.send_json({'error':'Укажите проект и режим переработки'},400)
+            try:
+                db=Supabase()
+                rows=db.request('studio_projects',{'id':'eq.'+source_id,'select':'*','limit':1}) or []
+                if not rows:return self.send_json({'error':'Исходный проект не найден'},404)
+                original=rows[0]
+                idea,pre=build_revision(original,mode)
+                # Reuse an existing unfinished revision; never overwrite the original.
+                children=db.request('studio_projects',{'parent_project_id':'eq.'+source_id,'select':'*','limit':200}) or []
+                prior=next((x for x in children if x.get('title')==idea['title'] and x.get('stage')=='preproduction'),None)
+                if prior:return self.send_json({'project':prior,'reused':True,'note':'Уже существует черновик этого варианта.'})
+                project_id=str(uuid.uuid4())
+                row={'id':project_id,'title':idea['title'],'product_id':idea['product_id'],
+                     'pain_code':idea['pain_code'],'problem':idea['problem'],
+                     'portrait_refs':idea['portrait_refs'],'stage':'preproduction',
+                     'idea':idea,'preproduction':pre,'production':{},'publication':{},'analysis':{},
+                     'parent_project_id':original['id'],'cycle':int(original.get('cycle') or 1)+1}
+                db.add('studio_projects',[row])
+                db.add('studio_events',[{'id':str(uuid.uuid4()),'project_id':project_id,
+                    'event_type':'revision_draft','stage':'preproduction',
+                    'summary':'Черновик переработки создан без изменений оригинала. Требуется просмотр MP4 и утверждение.',
+                    'snapshot':{'source_id':source_id,'mode':mode,'approved':False}}])
+                return self.send_json({'project':row,'reused':False,
+                    'note':'Новый проект связан с оригиналом; исходный ролик и данные не изменены.'},201)
+            except ValueError as exc:return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('Revision creation failed (details suppressed)')
+                return self.send_json({'error':'Не удалось сохранить отдельную версию переработки'},503)
         if path=='/studio/api/drafts':
             try:return self.send_json(scenario_drafts(payload.get('idea')))
             except ValueError as exc:return self.send_json({'error':str(exc)},400)
