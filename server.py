@@ -11,6 +11,7 @@ from profile_strategy import build_profile_strategy
 from video_analytics import normalize_rows, summarize, validate_change_proposal
 from content_studio import catalog as studio_catalog, clean_idea, scenario_drafts, validate_stage, STAGES, next_stage, factual_analysis
 from problem_bank import seed_problems, summarize_bank
+from autonomous_editor import preview as autopilot_preview, eligible as autopilot_eligible, idea_from_problem, full_preproduction
 import base64, binascii, hmac, json, os, re, uuid, urllib.parse
 
 MAX_BODY = 2_000_000
@@ -73,6 +74,9 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/studio/problems':
             data=Path(__file__).with_name('problems.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
+        if path=='/studio/autopilot':
+            data=Path(__file__).with_name('autopilot.html').read_bytes()
+            return self.respond(data,content_type='text/html; charset=utf-8')
         if path=='/studio/api/problem-bank/seed-preview':
             rows=seed_problems()
             return self.send_json({'items':rows, **summarize_bank(rows), 'note':'Это редакционные кандидаты из матрицы, не подтверждённые факты о покупателях.'})
@@ -92,6 +96,13 @@ class Handler(BaseHTTPRequestHandler):
                     db.add('studio_problem_bank',initial)
                     rows=db.all('studio_problem_bank',limit=2000)
                 return self.send_json({'items':rows, **summarize_bank(rows)})
+            if path=='/studio/api/autopilot/preview':
+                problems=db.all('studio_problem_bank',limit=2000)
+                if not problems:
+                    db.add('studio_problem_bank',seed_problems())
+                    problems=db.all('studio_problem_bank',limit=2000)
+                projects=db.all('studio_projects',limit=1000)
+                return self.send_json(autopilot_preview(problems,projects,limit=3))
             detail=re.fullmatch(r'/studio/api/projects/([0-9a-fA-F-]{36})',path)
             if detail:
                 rows=db.request('studio_projects',{'id':'eq.'+detail.group(1),'select':'*','limit':1}) or []
@@ -126,6 +137,44 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/studio/api/drafts':
             try:return self.send_json(scenario_drafts(payload.get('idea')))
             except ValueError as exc:return self.send_json({'error':str(exc)},400)
+        if path=='/studio/api/autopilot/create':
+            try:
+                requested=payload.get('problem_ids')
+                if requested is not None and (not isinstance(requested,list) or len(requested)>3 or any(not isinstance(i,str) for i in requested)):
+                    return self.send_json({'error':'problem_ids: ожидается список до трёх ID'},400)
+                db=Supabase()
+                problems=db.all('studio_problem_bank',limit=2000)
+                if not problems:
+                    db.add('studio_problem_bank',seed_problems())
+                    problems=db.all('studio_problem_bank',limit=2000)
+                old=db.all('studio_projects',limit=1000)
+                selected=autopilot_eligible(problems,old,limit=3)
+                if requested is not None:
+                    selected=[p for p in selected if p['id'] in set(requested)]
+                created=[]
+                for p in selected:
+                    idea=idea_from_problem(p)
+                    pre=full_preproduction(p,'bridge')
+                    project_id=str(uuid.uuid4())
+                    row={'id':project_id,'title':idea['title'],
+                         'product_id':idea['product_id'],'pain_code':idea['pain_code'],
+                         'problem':idea['problem'],'portrait_refs':idea['portrait_refs'],
+                         'stage':'preproduction','idea':idea,'preproduction':pre,
+                         'production':{},'publication':{},'analysis':{}}
+                    db.add('studio_projects',[row])
+                    db.add('studio_events',[{'id':str(uuid.uuid4()),'project_id':project_id,
+                        'event_type':'autopilot_draft','stage':'preproduction',
+                        'summary':'Автоматический предпродакшн подготовлен. Требуется утверждение до платной генерации.',
+                        'snapshot':{'problem_id':p['id'],'direction':'bridge','approved':False}}])
+                    created.append({'id':project_id,'title':row['title'],'product_id':row['product_id'],
+                        'problem_id':p['id'],'stage':'preproduction','approved':False})
+                return self.send_json({'projects':created,'count':len(created),
+                    'note':'Сценарные пакеты подготовлены. Оплата и публикация не запускаются.'},201)
+            except ValueError as exc:
+                return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('Autopilot creation failed (details suppressed)')
+                return self.send_json({'error':'Не удалось создать портфель. Проверьте миграции Supabase.'},503)
         if path=='/studio/api/problem-bank/seed':
             try:
                 db=Supabase()
