@@ -439,6 +439,22 @@ class Handler(BaseHTTPRequestHandler):
             self.log_error('Proposal decision failed')
             return self.send_json({'error':'Could not update proposal. Check migration and proposal ID.'},503)
 
+def log_database_health():
+    # Server startup diagnostic: table access results only. Never log credentials, URLs or row contents.
+    try:
+        db=Supabase()
+        for table in ('studio_projects','studio_problem_bank'):
+            try:
+                db.request(table, {'select':'id','limit':1})
+                print('STROYKIT DB HEALTH '+table+': accessible',flush=True)
+            except urllib.error.HTTPError as error:
+                print('STROYKIT DB HEALTH '+table+': HTTP '+str(error.code),flush=True)
+            except Exception:
+                print('STROYKIT DB HEALTH '+table+': connection_error',flush=True)
+    except Exception:
+        print('STROYKIT DB HEALTH: configuration_error',flush=True)
+
 if __name__=='__main__':
+    log_database_health()
     port=int(os.environ.get('PORT','8765'))
     ThreadingHTTPServer(('0.0.0.0',port),Handler).serve_forever()
