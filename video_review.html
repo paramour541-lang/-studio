@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>СТРОЙКИТ — Видеоанализатор</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f7;--card:#fff;--ink:#17212b;--muted:#66727d;--line:#dce2e6;--accent:#287b72;--soft:#eaf3f1;--warning:#fcf1da}
+@media(prefers-color-scheme:dark){:root{--bg:#111719;--card:#1b2528;--ink:#edf3f4;--muted:#a8b5b8;--line:#344246;--accent:#75c7b9;--soft:#233a37;--warning:#433921}}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;margin:0}main{max-width:1160px;margin:auto;padding:20px 18px 70px}
+a{color:var(--accent)}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}h2{font-size:19px;margin:6px 0 12px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+.note{font-size:13px;color:var(--muted)}.chip{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:3px 9px;font-size:12px}
+select,input[type=file]{font:inherit;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--card);color:var(--ink);width:100%;margin-top:5px}
+button{background:var(--card);color:var(--ink);font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+button.main{background:var(--accent);color:white;border-color:transparent}button:disabled{opacity:.55;cursor:not-allowed}
+.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.check{padding:13px;border:1px solid var(--line);border-radius:11px}.check strong{display:block}.check p{margin:6px 0;font-size:13px;overflow-wrap:anywhere}
+.notice{padding:12px;background:var(--warning);border-radius:10px;font-size:13px}
+#status{min-height:20px}.kpi{padding:10px 14px;background:var(--soft);border-radius:10px;text-align:center}.kpi b{font-size:25px;display:block}
+#thumbs{display:flex;gap:8px;overflow:auto;padding:9px 0}#thumbs figure{flex:0 0 114px;margin:0}#thumbs img{width:114px;border-radius:8px}#thumbs figcaption{font-size:11px;color:var(--muted)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}label{display:block;margin:10px 0}
+@media(max-width:780px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<div class="row"><a href="/studio">← Content Studio</a><a href="/studio/revise">Переработка роликов</a><a href="/studio/qa">Стандарт v0.3</a><span class="chip">Видеоанализатор · пробная интеграция</span></div>
+<h1>Проверка MP4 по K01–K20</h1>
+<p class="note">Загрузи исходное видео, выбери при необходимости связанный проект. Браузер извлечёт до 8 JPEG-кадров с таймкодами; их содержание проверит мультимодальная модель. Для речи можно отдельно включить транскрипцию MP4. Оригинальный файл на сервере не сохраняется.</p>
+<section class="card">
+<h2>1. Исходный ролик</h2>
+<label>MP4-файл<input id="video" type="file" accept="video/mp4,.mp4"></label>
+<label>Проект Content Studio (необязательно)<select id="project"><option value="">Не связывать с проектом</option></select></label>
+<div class="row"><button id="extract">Извлечь кадры и проверить формат</button><span class="chip" id="clipInfo">Файл не выбран</span></div>
+<div id="thumbs"></div>
+<p class="note">Кадры — выборка, не полный видеопросмотр. Границы монтажа и непрерывность движения требуют дополнительной проверки.</p>
+</section>
+<section class="card">
+<h2>2. Запуск анализа</h2>
+<p id="configured" class="notice">Проверяю подключение API…</p>
+<label><input id="audio" type="checkbox"> Распознать речь из MP4 (дополнительный платный вызов, файл не более 18 МБ)</label>
+<label><input id="consent" type="checkbox"> Подтверждаю платный вызов API для анализа этого видео и передачу выбранных кадров (и MP4, если включена речь) внешнему провайдеру</label>
+<div class="row"><button class="main" id="analyze" disabled>Запустить проверку</button><span class="note">Без автоматического списания на генерации и без публикации</span></div>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+<section class="card" id="output" hidden>
+<h2>3. Результат</h2>
+<div id="summary"></div><div class="row" id="counts"></div>
+<div class="notice" id="limits"></div>
+<div class="grid" id="checks" style="margin-top:14px"></div>
+<h2>Речь (если распознана)</h2><pre id="transcript"></pre>
+<div class="row"><button id="copy">Скопировать отчёт и список исправлений</button></div>
+</section>
+</main><script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(url,method='GET',body){const r=await fetch(url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Ошибка сервера');return d}
+let frames=[],selected=null,report=null,cap={configured:false};
+function note(s,bad=false){$('status').textContent=s;$('status').style.color=bad?'#bd4848':'var(--accent)'}
+function enable(){ $('analyze').disabled=!frames.length||!$('consent').checked||!cap.configured}
+$('consent').onchange=enable;
+$('video').onchange=()=>{frames=[];report=null;selected=$('video').files[0]||null;$('thumbs').innerHTML='';$('output').hidden=true;$('clipInfo').textContent=selected?selected.name:'Файл не выбран';enable()};
+async function seek(video,seconds){return new Promise((resolve,reject)=>{let timer;const clean=()=>{clearTimeout(timer);video.removeEventListener('seeked',done);video.removeEventListener('error',fail)};const done=()=>{clean();resolve()};const fail=()=>{clean();reject(Error('Не удалось декодировать MP4'))};timer=setTimeout(()=>{clean();reject(Error('Кадр не извлечён'))},8000);video.addEventListener('seeked',done,{once:true});video.addEventListener('error',fail,{once:true});video.currentTime=seconds})}
+function meta(video){return new Promise((resolve,reject)=>{const a=()=>resolve(),b=()=>reject(Error('Браузер не смог открыть MP4'));video.addEventListener('loadedmetadata',a,{once:true});video.addEventListener('error',b,{once:true})})}
+async function extract(){
+ const f=$('video').files[0];frames=[];$('thumbs').innerHTML='';enable();
+ if(!f)throw Error('Выбери MP4');
+ if(!f.name.toLowerCase().endsWith('.mp4')&&!String(f.type).includes('mp4'))throw Error('Нужен формат MP4');
+ if(f.size>100*1024*1024)throw Error('Для извлечения кадров поддерживаются файлы до 100 МБ');
+ const video=document.createElement('video');video.preload='auto';video.muted=true;video.playsInline=true;
+ const url=URL.createObjectURL(f);video.src=url;
+ try{
+  await meta(video);const duration=video.duration;
+  if(!Number.isFinite(duration)||duration<=0||duration>180)throw Error('Поддерживается видео длительностью до 3 минут');
+  if(!video.videoWidth||!video.videoHeight)throw Error('Нет видеопотока');
+  const times=Array.from({length:Math.min(8,Math.max(3,Math.ceil(duration/2)))},(_,i)=>Math.min(duration-0.03,duration*(i+0.5)/Math.min(8,Math.max(3,Math.ceil(duration/2)))));
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');const scale=Math.min(1,512/Math.max(video.videoWidth,video.videoHeight));
+  canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+  for(const time of times){await seek(video,time);ctx.drawImage(video,0,0,canvas.width,canvas.height);const data=canvas.toDataURL('image/jpeg',0.66),jpeg=data.split(',')[1];if(jpeg.length>506000)throw Error('Кадр слишком большой');frames.push({time:Math.round(time*100)/100,jpeg});}
+  $('thumbs').innerHTML=frames.map(x=>'<figure><img alt="Кадр '+esc(x.time)+' сек" src="data:image/jpeg;base64,'+x.jpeg+'"><figcaption>'+esc(x.time)+' с</figcaption></figure>').join('');
+  $('clipInfo').textContent=duration.toFixed(1)+' с · '+frames.length+' кадров';
+  note('Кадры извлечены. Это не полный QA — только выборочные наблюдения.');
+ }finally{video.removeAttribute('src');video.load();URL.revokeObjectURL(url);enable()}
+}
+$('extract').onclick=async()=>{note('Извлекаю кадры…');try{await extract()}catch(e){note(e.message,true)}}
+function base64File(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Не удалось прочитать MP4'));reader.readAsDataURL(file)})}
+function render(d){
+ report=d;$('output').hidden=false;
+ $('summary').textContent=d.summary||'Анализ завершён с ограничениями';
+ const counts=[['passed','Прошло'],['failed','Не прошло'],['not_checked','Не проверено'],['not_applicable','Н/П']];
+ $('counts').innerHTML=counts.map(([k,label])=>'<div class="kpi"><b>'+esc(d.qa?.[k]??0)+'</b><small>'+label+'</small></div>').join('');
+ $('limits').textContent=(d.limitations||'')+' '+(d.note||'');
+ $('checks').innerHTML=(d.qa?.criteria||[]).map(c=>{const label={pass:'ПРОШЁЛ',fail:'НЕ ПРОШЁЛ',not_checked:'НЕ ПРОВЕРЕНО',not_applicable:'НЕ ПРИМЕНЯЕТСЯ'}[c.status]||c.status;
+ return '<article class="check"><div class="row"><span class="chip">'+esc(c.id)+'</span><span class="chip">'+esc(label)+'</span>'+(c.critical?'<span class="chip">Критический</span>':'')+'</div><strong>'+esc(c.name)+'</strong><p>'+esc(c.evidence||c.note)+'</p>'+(c.status==='fail'?'<p><b>Исправление:</b> '+esc(c.fix)+'</p>':'')+'</article>'}).join('');
+ $('transcript').textContent=d.transcript||'Транскрипт не получен или не запрашивался.';
+}
+$('analyze').onclick=async()=>{
+ if(!frames.length||!$('consent').checked)return;
+ $('analyze').disabled=true;note('Выполняется платный анализ. Не закрывай страницу до ответа.');
+ try{const body={frames,project_id:$('project').value,approved_paid_analysis:true,include_audio:$('audio').checked};
+ if(body.include_audio){const f=$('video').files[0];if(f.size>18*1000*1000)throw Error('MP4 превышает 18 МБ. Выключи транскрипцию.');body.video_base64=await base64File(f)}
+ const d=await api('/studio/api/video-analyzer/analyze','POST',body);render(d);note('Анализ завершён; неподтверждённые критерии не считаются пройденными.');
+ }catch(e){note(e.message,true)}finally{enable()}
+};
+$('copy').onclick=async()=>{if(!report)return;const s=JSON.stringify(report,null,2);try{await navigator.clipboard.writeText(s);note('Отчёт скопирован')}catch(e){note('Не удалось скопировать: проверь разрешение буфера',true)}};
+(async()=>{try{const [state,projects]=await Promise.all([api('/studio/api/video-analyzer/capabilities'),api('/studio/api/projects')]);cap=state;$('configured').textContent=state.configured?'Мультимодальный API подключён. Анализ выполняется только по твоему подтверждению.':'Мультимодальный API ещё не подключён. Нужна переменная OPENAI_API_KEY в Render Environment.';
+$('project').innerHTML='<option value="">Без привязки к проекту</option>'+(projects.projects||[]).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');enable()}catch(e){$('configured').textContent='Не удалось проверить подключение: '+e.message}})();
+</script></body></html>
