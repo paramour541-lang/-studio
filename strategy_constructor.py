@@ -266,12 +266,14 @@ def compose(problem):
     qa=[]
     for cid,passed in gates.items():
         row=RUBRIC[cid]
-        status="pass" if passed else "fail"
+        # Only presence of required material is tested here; this is not content QA.
+        status="not_checked" if passed else "fail"
         if not passed:failed.append(cid)
         qa.append({"id":cid,"criterion":row["name"],"status":status,
-                   "fix":"" if passed else row["fix"]})
+                   "fix":"" if passed else row["fix"],
+                   "note":"Материал присутствует, смысловая проверка ещё не проведена" if passed else "Не хватает основания или проверки"})
     steps.append({"id":"13","result":{"scope":"Предпродакшн, НЕ готовый MP4","criteria":qa,
-             "passed":sum(v for v in gates.values()),"failed":failed,
+             "structurally_present":sum(v for v in gates.values()),"passed":0,"failed":failed,
              "excluded_until_production":["K14","K15","K16","K17","K20"]}})
     fixes=[]
     if not gates["K01"]:fixes.append("Подтвердить реальность ситуации внешним наблюдением или первоисточником.")
@@ -286,5 +288,5 @@ def compose(problem):
                     for op,name in OPERATIONS],
       "storyboard":shots,"scqa":scqa,"mechanic":dict(MECHANICS)[mechanic],
       "technical_checks":story["checks"],"qa":steps[12]["result"],
-      "note":"Предварительная режиссёрская структура из источников и редакционных правил. Конкретный текст озвучки, техническое доказательство и окончательные ракурсы ещё требуют доработки; не считать готовым к генерации."
+      "note":"Редакционный прототип на основе товарной библиотеки: материал подготовлен, но качество по K01–K20 ещё не подтверждено. Техническое доказательство, финальные ракурсы и озвучка требуют отдельной проверки. Не считать готовым к генерации."
     }
