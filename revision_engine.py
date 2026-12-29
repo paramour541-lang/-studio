@@ -23,7 +23,7 @@ def available_projects(projects):
         for p in projects if p.get('id') and p.get('idea')
     ]
 
-def plan_revision(source, metrics=None):
+def plan_revision(source, metrics=None, latest_qa=None):
     idea=clean_idea(source.get('idea'))
     drafts=scenario_drafts(idea)['drafts']
     pre=source.get('preproduction') or {}
@@ -33,6 +33,11 @@ def plan_revision(source, metrics=None):
     previous_scenario=pre.get('scenario') or '(сценарий не сохранён)'
     statistics=factual_analysis(metrics or [],source['id'])
     has_stats=bool(statistics.get('records'))
+    latest_qa=latest_qa if isinstance(latest_qa,dict) else {}
+    fixes=latest_qa.get('next_fixes') or []
+    if not isinstance(fixes,list):fixes=[]
+    qa_fixes=[('K'+str(item.get('id','')) if not str(item.get('id','')).startswith('K') else str(item.get('id'))) +
+              ': ' + str(item.get('fix',''))[:300] for item in fixes[:20] if isinstance(item,dict) and item.get('fix')]
     plans=[]
     for mode,direction in (('light','bridge'),('story','bridge'),('rethink','mass')):
         draft=next(d for d in drafts if d['id']==direction)
@@ -60,6 +65,8 @@ def plan_revision(source, metrics=None):
                 'Технический механизм проверить отдельно до создания визуала.'
             ]
             hook=next(d for d in drafts if d['id']=='mass')['hook']
+        if qa_fixes:
+            changes=changes+['Учесть выявленные ошибки последнего QA: '+'; '.join(qa_fixes)]
         plans.append({
             'id':mode,'name':MODES[mode], 'direction':direction,
             'hook':hook,'changes':changes,'new_beats':draft['beats'],
@@ -77,9 +84,11 @@ def plan_revision(source, metrics=None):
         'original_hook':previous_hook,'original_scenario':previous_scenario,
         'factual_metrics':statistics.get('observations',[]),
         'metrics_available':has_stats,
+        'last_video_qa_available':bool(latest_qa),
+        'last_video_qa_fixes':qa_fixes,
         'evidence_note':('Доступна фактическая статистика публикации. Она не устанавливает причину результата без сравнения версий.'
                          if has_stats else 'Фактические метрики этой версии отсутствуют; нельзя заявлять, что изменение повысит просмотры.'),
-        'scope_note':'Аудит основан на сохранённых данных проекта, НЕ на просмотре MP4. Кадры и звук требуют отдельной видеоэкспертизы.',
+        'scope_note':('Аудит основан на сохранённом сценарии и последнем отчёте по выборочным кадрам MP4. Это НЕ полный покадровый просмотр и НЕ оценка саундтрека.' if latest_qa else 'Аудит основан на сохранённых данных проекта, НЕ на просмотре MP4. Кадры и звук требуют отдельной видеоэкспертизы.'),
         'plans':plans,
     }
 
