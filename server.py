@@ -279,11 +279,12 @@ class Handler(BaseHTTPRequestHandler):
                 requested=payload.get('problem_id')
                 if not isinstance(requested,str) or not re.fullmatch(r'PB[0-9]{3,8}',requested):
                     return self.send_json({'error':'Выберите проблему из Банка проблем'},400)
-                db=Supabase()
+                rows=[]
                 try:
+                    db=Supabase()
                     rows=db.request('studio_problem_bank',{'id':'eq.'+requested,'select':'*','limit':1}) or []
                 except Exception:
-                    rows=[]
+                    self.log_error('Strategy read fallback to editorial seed (details suppressed)')
                 if not rows:
                     rows=[p for p in seed_problems() if p.get('id')==requested]
                 if not rows:return self.send_json({'error':'Проблема не найдена'},404)
