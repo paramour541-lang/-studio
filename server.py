@@ -15,6 +15,7 @@ from autonomous_editor import preview as autopilot_preview, eligible as autopilo
 from revision_engine import plan_revision, build_revision, MODES as REVISION_MODES
 from content_standard import catalog as qa_catalog, inspect_project as qa_inspect
 from video_analyzer import analyze as video_analyze, capabilities as video_capabilities
+from strategy_constructor import compose as compose_strategy, OPERATIONS as STRATEGY_OPERATIONS
 import base64, binascii, hmac, json, os, re, uuid, urllib.parse, urllib.error
 
 MAX_BODY = 30_500_000  # optional MP4 Base64 + up to 8 JPEGs; authorized endpoint only.
@@ -83,6 +84,9 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/studio/autopilot':
             data=Path(__file__).with_name('autopilot.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
+        if path=='/studio/strategy':
+            data=Path(__file__).with_name('strategy.html').read_bytes()
+            return self.respond(data,content_type='text/html; charset=utf-8')
         if path=='/studio/revise':
             data=Path(__file__).with_name('revise.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
@@ -97,6 +101,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({'items':rows, **summarize_bank(rows), 'note':'Это редакционные кандидаты из матрицы, не подтверждённые факты о покупателях.'})
         if path=='/studio/api/catalog': return self.send_json(studio_catalog())
         if path=='/studio/api/content-standard': return self.send_json(qa_catalog())
+        if path=='/studio/api/strategy/operations': return self.send_json({'operations':[{'id':i,'name':name} for i,name in STRATEGY_OPERATIONS]})
         if path=='/studio/api/video-analyzer/capabilities': return self.send_json(video_capabilities())
         if path=='/studio/api/storage-diagnostic':
             # Authenticated, read-only, no credentials or private rows returned.
@@ -269,6 +274,25 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.log_error('Video analyzer provider call failed (details suppressed)')
                 return self.send_json({'error':'Видеоанализ не завершён: проверьте настройки API, лимиты и размер видео.'},503)
+        if path=='/studio/api/strategy/compose':
+            try:
+                requested=payload.get('problem_id')
+                if not isinstance(requested,str) or not re.fullmatch(r'PB[0-9]{3,8}',requested):
+                    return self.send_json({'error':'Выберите проблему из Банка проблем'},400)
+                db=Supabase()
+                try:
+                    rows=db.request('studio_problem_bank',{'id':'eq.'+requested,'select':'*','limit':1}) or []
+                except Exception:
+                    rows=[]
+                if not rows:
+                    rows=[p for p in seed_problems() if p.get('id')==requested]
+                if not rows:return self.send_json({'error':'Проблема не найдена'},404)
+                return self.send_json(compose_strategy(rows[0]))
+            except ValueError as exc:
+                return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('Strategy constructor failed (details suppressed)')
+                return self.send_json({'error':'Не удалось сформировать предпродакшн'},503)
         if path=='/studio/api/drafts':
             try:return self.send_json(scenario_drafts(payload.get('idea')))
             except ValueError as exc:return self.send_json({'error':str(exc)},400)
