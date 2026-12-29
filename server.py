@@ -14,9 +14,10 @@ from problem_bank import seed_problems, summarize_bank
 from autonomous_editor import preview as autopilot_preview, eligible as autopilot_eligible, idea_from_problem, full_preproduction
 from revision_engine import plan_revision, build_revision, MODES as REVISION_MODES
 from content_standard import catalog as qa_catalog, inspect_project as qa_inspect
+from video_analyzer import analyze as video_analyze, capabilities as video_capabilities
 import base64, binascii, hmac, json, os, re, uuid, urllib.parse
 
-MAX_BODY = 2_000_000
+MAX_BODY = 25_500_000  # 18 MB optional MP4 + up to 8 downsized JPEGs, JSON overhead; authorized endpoint only.
 
 class Handler(BaseHTTPRequestHandler):
     def respond(self, data, status=200, content_type='application/json; charset=utf-8', extra_headers=None):
@@ -85,11 +86,15 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/studio/qa':
             data=Path(__file__).with_name('qa.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
+        if path=='/studio/video-analyzer':
+            data=Path(__file__).with_name('video_review.html').read_bytes()
+            return self.respond(data,content_type='text/html; charset=utf-8')
         if path=='/studio/api/problem-bank/seed-preview':
             rows=seed_problems()
             return self.send_json({'items':rows, **summarize_bank(rows), 'note':'Это редакционные кандидаты из матрицы, не подтверждённые факты о покупателях.'})
         if path=='/studio/api/catalog': return self.send_json(studio_catalog())
         if path=='/studio/api/content-standard': return self.send_json(qa_catalog())
+        if path=='/studio/api/video-analyzer/capabilities': return self.send_json(video_capabilities())
         if path=='/':
             data=Path(__file__).with_name('index.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
@@ -196,6 +201,31 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.log_error('Revision creation failed (details suppressed)')
                 return self.send_json({'error':'Не удалось сохранить отдельную версию переработки'},503)
+        if path=='/studio/api/video-analyzer/analyze':
+            # No video, transcript, credentials or frames are stored in the database.
+            if payload.get('approved_paid_analysis') is not True:
+                return self.send_json({'error':'Подтвердите платный анализ видео'},400)
+            project_id=payload.get('project_id')
+            project={}
+            if project_id not in ('',None):
+                if not isinstance(project_id,str) or not re.fullmatch(r'[0-9a-fA-F-]{36}',project_id):
+                    return self.send_json({'error':'Неверный ID проекта'},400)
+                try:
+                    db=Supabase()
+                    items=db.request('studio_projects',{'id':'eq.'+project_id,'select':'*','limit':1}) or []
+                    if not items:return self.send_json({'error':'Проект не найден'},404)
+                    project=items[0]
+                except Exception:
+                    self.log_error('Video analyzer project load failed')
+                    return self.send_json({'error':'Не удалось получить контекст проекта'},503)
+            try:
+                result=video_analyze(payload,project)
+                return self.send_json(result)
+            except ValueError as exc:
+                return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('Video analyzer provider call failed (details suppressed)')
+                return self.send_json({'error':'Видеоанализ не завершён: проверьте настройки API, лимиты и размер видео.'},503)
         if path=='/studio/api/drafts':
             try:return self.send_json(scenario_drafts(payload.get('idea')))
             except ValueError as exc:return self.send_json({'error':str(exc)},400)
