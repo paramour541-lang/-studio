@@ -189,7 +189,11 @@ CONCEPT_BY_MECHANIC={
 }
 
 def _problem_verified(item):
-    return item.get("evidence_status") in ("observed","verified") and bool(item.get("source_url"))
+    # A matrix portrait is an audience hypothesis, not a buyer observation.
+    source_type=str(item.get("source_type") or "")
+    return (source_type not in ("matrix","editorial") and
+            item.get("evidence_status") in ("observed","verified") and
+            bool(item.get("source_url")))
 
 def compose(problem):
     """Build 14 operations from one existing bank entry, without spending or editing."""
