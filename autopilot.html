@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>СТРОЙКИТ — Автономная редакция</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f7;--card:#fff;--ink:#17212b;--muted:#66727d;--line:#dce2e6;--accent:#287b72;--soft:#eaf3f1;--warning:#fcf1da}
+@media(prefers-color-scheme:dark){:root{--bg:#111719;--card:#1b2528;--ink:#edf3f4;--muted:#a8b5b8;--line:#344246;--accent:#75c7b9;--soft:#233a37;--warning:#433921}}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;margin:0}main{max-width:1120px;padding:22px 18px 70px;margin:auto}
+a{color:var(--accent)}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}h2{font-size:18px;margin:10px 0}h3{font-size:16px;margin:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:19px;margin:17px 0}.muted{color:var(--muted);font-size:13px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.chip{display:inline-block;padding:4px 9px;border-radius:20px;border:1px solid var(--line);background:var(--soft);font-size:12px}
+.btn{padding:10px 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;font:inherit;cursor:pointer}.btn.main{background:var(--accent);color:white;border-color:transparent}.btn:disabled{opacity:.55;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.idea{padding:15px;border:1px solid var(--line);border-radius:12px;min-width:0}.idea .muted{overflow-wrap:anywhere}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.notice{padding:12px;background:var(--warning);border-radius:10px;font-size:13px}
+#status{min-height:20px;font-size:14px}input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-weight:650}ul{padding-left:20px}li{margin:5px 0}
+@media(max-width:850px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<div class="top"><div><a href="/studio">← Content Studio</a> · <a href="/studio/problems">Банк проблем</a><h1>Автономная редакция СТРОЙКИТ</h1><p class="muted">Банк проблем → автоматический выбор → три сценарных направления → готовый предпродакшн → твоё утверждение</p></div><span class="chip">Без платных генераций</span></div>
+<section class="card">
+<h2>Очередь идей</h2>
+<p class="muted">Система самостоятельно выбирает до трёх проблем из доступного банка, избегая повторов по товару и ситуации. Сначала рассматривает источник и достоверность, затем разнообразие товарных направлений. Данные портретов не изменяются.</p>
+<div class="row"><button id="refresh" class="btn">Обновить варианты</button><button id="create" class="btn main" disabled>Сформировать выбранные предпродакшны</button></div>
+<p id="status" role="status" aria-live="polite"></p>
+<div class="grid" id="list"></div>
+</section>
+<section class="card">
+<h2>Контрольная точка №1</h2>
+<p>После формирования сценарный пакет будет содержать хук, сценарий по кадрам, персонажей, локации, визуальный и аудиоплан, роль продукта, технические ограничения, тайминг и риски.</p>
+<div class="notice">Это редакционные версии, не подтверждённые результаты. Система не тратит деньги и не публикует ролики автоматически. До продакшна необходимо утвердить концепцию и бюджет.</div>
+<div id="created"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+let candidates=[];
+async function api(url,method='GET',body){const r=await fetch(url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Ошибка сервера');return d}
+function status(s,bad=false){$('status').textContent=s;$('status').style.color=bad?'#bd4848':'var(--accent)'}
+function draw(){
+ $('list').innerHTML=candidates.length?candidates.map((c,i)=>`<article class="idea">
+ <div class="row"><label><input type="checkbox" class="choose" value="${esc(c.problem_id)}" checked> В работу</label><span class="chip">${esc(c.problem_id)}</span><span class="chip">${esc(c.pain_code)}</span></div>
+ <h3>${esc(c.product_name)}</h3><p><strong>Проблема:</strong> ${esc(c.situation)}</p>
+ <p><strong>Почему интересно без покупки:</strong> ${esc(c.human_interest)}</p>
+ <p class="muted">Доказательность: ${esc(c.evidence_status)} · <a href="${esc(c.source_url)}" target="_blank" rel="noopener noreferrer">Источник</a></p>
+ ${(c.drafts||[]).map(d=>`<details><summary>${esc(({mass:'Массовый вход',bridge:'Мост к покупке',utility:'Глубокая польза'})[d.direction]||d.direction)}</summary><p>${esc(d.hook)}</p><p class="muted">Концепты: ${esc((d.concepts||[]).join(', '))}</p></details>`).join('')}
+ </article>`).join(''):'<p class="muted">Подходящих новых проблем пока нет. Проверьте банк и уже созданные проекты.</p>';
+ document.querySelectorAll('.choose').forEach(x=>x.onchange=updateButton);updateButton();
+}
+function updateButton(){const n=document.querySelectorAll('.choose:checked').length;$('create').disabled=n===0;$('create').textContent=n?'Сформировать предпродакшн ('+n+')':'Ничего не выбрано'}
+async function load(){status('');$('refresh').disabled=true;try{const d=await api('/studio/api/autopilot/preview');candidates=d.candidates||[];draw();status('Подобрано идей: '+candidates.length)}catch(e){status(e.message,true)}finally{$('refresh').disabled=false}}
+$('refresh').onclick=load;
+$('create').onclick=async()=>{const problem_ids=Array.from(document.querySelectorAll('.choose:checked')).map(x=>x.value);if(!problem_ids.length)return;
+ $('create').disabled=true;try{const d=await api('/studio/api/autopilot/create','POST',{problem_ids});const projects=d.projects||[];$('created').innerHTML=projects.length?'<h3>Готовые пакеты</h3>'+projects.map(p=>`<p><a href="/studio">${esc(p.title)}</a> · ${esc(p.problem_id)} · ожидает утверждения</p>`).join(''):'<p>Новых проектов не создано.</p>';
+ status('Создано предпродакшнов: '+d.count+'. Открой Content Studio и выбери проект для просмотра и утверждения.');
+ await load()}catch(e){status(e.message,true)}finally{$('create').disabled=false}};
+load();
+</script></body></html>
