@@ -15,7 +15,7 @@ from autonomous_editor import preview as autopilot_preview, eligible as autopilo
 from revision_engine import plan_revision, build_revision, MODES as REVISION_MODES
 from content_standard import catalog as qa_catalog, inspect_project as qa_inspect
 from video_analyzer import analyze as video_analyze, capabilities as video_capabilities
-import base64, binascii, hmac, json, os, re, uuid, urllib.parse
+import base64, binascii, hmac, json, os, re, uuid, urllib.parse, urllib.error
 
 MAX_BODY = 30_500_000  # optional MP4 Base64 + up to 8 JPEGs; authorized endpoint only.
 
@@ -109,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     db.request(table, {'select':'id','limit':1})
                     results[table]='accessible'
-                except __import__('urllib').error.HTTPError as error:
+                except urllib.error.HTTPError as error:
                     code=error.code
                     results[table]=('not_found_or_migration' if code in (404,406)
                                     else 'authorization_error' if code in (401,403)
