@@ -13,6 +13,7 @@ from content_studio import catalog as studio_catalog, clean_idea, scenario_draft
 from problem_bank import seed_problems, summarize_bank
 from autonomous_editor import preview as autopilot_preview, eligible as autopilot_eligible, idea_from_problem, full_preproduction
 from revision_engine import plan_revision, build_revision, MODES as REVISION_MODES
+from content_standard import catalog as qa_catalog, inspect_project as qa_inspect
 import base64, binascii, hmac, json, os, re, uuid, urllib.parse
 
 MAX_BODY = 2_000_000
@@ -81,10 +82,14 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/studio/revise':
             data=Path(__file__).with_name('revise.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
+        if path=='/studio/qa':
+            data=Path(__file__).with_name('qa.html').read_bytes()
+            return self.respond(data,content_type='text/html; charset=utf-8')
         if path=='/studio/api/problem-bank/seed-preview':
             rows=seed_problems()
             return self.send_json({'items':rows, **summarize_bank(rows), 'note':'Это редакционные кандидаты из матрицы, не подтверждённые факты о покупателях.'})
         if path=='/studio/api/catalog': return self.send_json(studio_catalog())
+        if path=='/studio/api/content-standard': return self.send_json(qa_catalog())
         if path=='/':
             data=Path(__file__).with_name('index.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
@@ -93,6 +98,11 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/studio/api/projects':
                 rows=db.all('studio_projects',limit=400)
                 return self.send_json({'projects':rows,'count':len(rows)})
+            qa_match=re.fullmatch(r'/studio/api/projects/([0-9a-fA-F-]{36})/qa',path)
+            if qa_match:
+                rows=db.request('studio_projects',{'id':'eq.'+qa_match.group(1),'select':'*','limit':1}) or []
+                if not rows:return self.send_json({'error':'Проект не найден'},404)
+                return self.send_json(qa_inspect(rows[0]))
             if path=='/studio/api/problem-bank':
                 rows=db.all('studio_problem_bank',limit=2000)
                 if not rows:
