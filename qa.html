@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>СТРОЙКИТ — Контроль качества v0.3</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f7;--card:#fff;--ink:#17212b;--muted:#66727d;--line:#dce2e6;--accent:#287b72;--soft:#eaf3f1;--warning:#fcf1da}
+@media(prefers-color-scheme:dark){:root{--bg:#111719;--card:#1b2528;--ink:#edf3f4;--muted:#a8b5b8;--line:#344246;--accent:#75c7b9;--soft:#233a37;--warning:#433921}}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;margin:0}main{max-width:1180px;padding:20px 18px 70px;margin:auto}
+a{color:var(--accent)}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}h2{font-size:19px;margin:6px 0 12px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+.note{font-size:13px;color:var(--muted)}.chip{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:3px 9px;font-size:12px}
+select{font:inherit;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--card);color:var(--ink);width:100%;margin-top:5px}
+button{background:var(--card);color:var(--ink);font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+button.main{background:var(--accent);color:white;border-color:transparent}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.criterion{padding:13px;border:1px solid var(--line);border-radius:11px}
+.criterion strong{display:block}.criterion p{margin:6px 0;font-size:13px}.notice{padding:12px;background:var(--warning);border-radius:10px;font-size:13px}
+#status{min-height:20px} .kpi{padding:10px 14px;background:var(--soft);border-radius:10px;text-align:center}.kpi b{font-size:25px;display:block}
+@media(max-width:780px){.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+<div class="row"><a href="/studio">← Content Studio</a><a href="/studio/autopilot">Автономная редакция</a><a href="/studio/revise">Переработка ролика</a><span class="chip">Единый стандарт v0.3</span></div>
+<h1>Единый QA: сценарий и ролик</h1>
+<p class="note">20 общих критериев на основе шести концептов. Оцениваем разработку и готовый материал по одному стандарту. Нет доказательства — нет автоматической отметки «прошёл».</p>
+<section class="card">
+<h2>Выбор проекта</h2>
+<select id="project" aria-label="Проект"><option value="">Загрузка…</option></select>
+<div class="row" style="margin-top:12px"><button class="main" id="check">Проверить проект</button><button id="refresh">Обновить список</button></div>
+<p class="note" id="status" role="status"></p>
+</section>
+<section class="card" id="output" hidden>
+<h2>Результат проверки</h2>
+<div class="row" id="stats"></div>
+<p class="notice" id="explain"></p>
+<div class="grid" id="criteria"></div>
+</section>
+<section class="card"><h2>Правила</h2>
+<p>«Не прошёл» означает конкретный пробел и рекомендацию, что исправить. «Не проверено» означает, что требуется содержательный анализ или просмотр видео. Эти состояния не объединяются в ложный положительный результат. Неприменимые к формату критерии исключаются только с обоснованием. Критические ошибки блокируют выпуск.</p>
+<p class="note">Эта версия проверяет структуру сохранённого проекта; она ещё не смотрит MP4. Для анализа кадра, движения, голоса и монтажной непрерывности потребуется отдельный видеоанализатор. Охваты и продажи анализируются только по фактической статистике после публикации.</p>
+</section>
+</main><script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(url){const r=await fetch(url);const d=await r.json();if(!r.ok)throw Error(d.error||'Ошибка сервера');return d}
+function notify(s,bad=false){$('status').textContent=s;$('status').style.color=bad?'#bd4848':'var(--accent)'}
+async function load(){notify('');try{const d=await api('/studio/api/projects');const ps=d.projects||[];$('project').innerHTML='<option value="">Выбери проект</option>'+ps.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+' · '+esc(p.stage)+'</option>').join('');if(!ps.length)notify('Проектов пока нет: создай предпродакшн через автономную редакцию.')}catch(e){notify(e.message,true)}}
+function paint(d){
+ $('output').hidden=false;
+ const labels=[['passed','Прошло'],['failed','Не прошло'],['not_checked','Не проверено'],['not_applicable','Н/П']];
+ $('stats').innerHTML=labels.map(([k,l])=>'<div class="kpi"><b>'+esc(d[k])+'</b><small>'+l+'</small></div>').join('');
+ $('explain').textContent=(d.release_ready?'По имеющимся проверкам препятствий не найдено.':'Ролик пока не допущен к публикации.')+' '+d.note;
+ $('criteria').innerHTML=(d.criteria||[]).map(c=>{
+ const name={pass:'ПРОШЁЛ',fail:'НЕ ПРОШЁЛ',not_checked:'НЕ ПРОВЕРЕНО',not_applicable:'НЕ ПРИМЕНЯЕТСЯ'}[c.status]||c.status;
+ return '<article class="criterion"><div class="row"><span class="chip">'+esc(c.id)+'</span><span class="chip">'+esc(name)+'</span>'+(c.critical?'<span class="chip">Критический</span>':'')+'</div><strong>'+esc(c.name)+'</strong><p>'+esc(c.requirement)+'</p><p><b>Действие:</b> '+esc(c.note)+'</p></article>';
+ }).join('');
+}
+$('check').onclick=async()=>{const id=$('project').value;if(!id)return notify('Выбери проект',true);notify('');try{const d=await api('/studio/api/projects/'+id+'/qa');paint(d)}catch(e){notify(e.message,true)}};
+$('refresh').onclick=load;
+load();
+</script></body></html>
