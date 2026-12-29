@@ -17,7 +17,7 @@ from content_standard import catalog as qa_catalog, inspect_project as qa_inspec
 from video_analyzer import analyze as video_analyze, capabilities as video_capabilities
 import base64, binascii, hmac, json, os, re, uuid, urllib.parse
 
-MAX_BODY = 25_500_000  # 18 MB optional MP4 + up to 8 downsized JPEGs, JSON overhead; authorized endpoint only.
+MAX_BODY = 30_500_000  # optional MP4 Base64 + up to 8 JPEGs; authorized endpoint only.
 
 class Handler(BaseHTTPRequestHandler):
     def respond(self, data, status=200, content_type='application/json; charset=utf-8', extra_headers=None):
@@ -31,7 +31,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.send_header('X-Frame-Options', 'DENY')
-        self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        if urllib.parse.urlsplit(self.path).path=='/studio/video-analyzer':
+            csp+='; img-src data:; media-src blob:'  # only this page needs client-side local MP4 decoding
+        self.send_header('Content-Security-Policy',csp)
         for key, val in (extra_headers or {}).items(): self.send_header(key, val)
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
