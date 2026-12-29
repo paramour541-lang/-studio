@@ -168,7 +168,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not rows:return self.send_json({'error':'Исходный проект не найден'},404)
                 try: metrics=db.all('video_metrics',limit=2000)
                 except Exception: metrics=[]
-                return self.send_json(plan_revision(rows[0],metrics))
+                qa_events=db.request('studio_events',{'project_id':'eq.'+source_id,'event_type':'eq.video_qa_report','select':'snapshot','order':'created_at.desc','limit':1}) or []
+                last_qa=(qa_events[0].get('snapshot') if qa_events else None)
+                return self.send_json(plan_revision(rows[0],metrics,last_qa))
             except ValueError as exc:return self.send_json({'error':str(exc)},400)
             except Exception:
                 self.log_error('Revision preview failed (details suppressed)')
@@ -223,6 +225,21 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({'error':'Не удалось получить контекст проекта'},503)
             try:
                 result=video_analyze(payload,project)
+                if project:
+                    # Only save the structured QA verdict, not source video, frames or speech.
+                    try:
+                        summary={'rubric':result.get('rubric'),'frames_analyzed':result.get('frames_analyzed',[]),
+                          'audio_status':result.get('audio_status'),'summary':result.get('summary','')[:1200],
+                          'next_fixes':result.get('next_fixes',[])[:20],
+                          'criterion_statuses':{c['id']:c['status'] for c in result.get('qa',{}).get('criteria',[]) if 'id' in c and 'status' in c}}
+                        Supabase().add('studio_events',[{'id':str(uuid.uuid4()),
+                          'project_id':project['id'],'event_type':'video_qa_report',
+                          'stage':'production','summary':'Отчёт видеоанализатора v0.3; выводы по выборке кадров, не полный QA.',
+                          'snapshot':summary}])
+                        result['saved_to_project']=True
+                    except Exception:
+                        self.log_error('Video QA report persistence failed (details suppressed)')
+                        result['saved_to_project']=False
                 return self.send_json(result)
             except ValueError as exc:
                 return self.send_json({'error':str(exc)},400)
