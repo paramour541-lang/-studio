@@ -148,6 +148,9 @@ class Handler(BaseHTTPRequestHandler):
                     db.add('studio_problem_bank',seed_problems())
                     problems=db.all('studio_problem_bank',limit=2000)
                 old=db.all('studio_projects',limit=1000)
+                pending=[p for p in old if p.get('stage')=='preproduction' and not (p.get('preproduction') or {}).get('approved') and str((p.get('idea') or {}).get('source_note') or '').startswith('Банк проблем ')]
+                if pending:
+                    return self.send_json({'projects':[{'id':p['id'],'title':p.get('title',''),'stage':p['stage']} for p in pending], 'count':0, 'pending':len(pending), 'note':'Уже есть редакционные пакеты на утверждении; новая партия не создаётся.'},200)
                 selected=autopilot_eligible(problems,old,limit=3)
                 if requested is not None:
                     selected=[p for p in selected if p['id'] in set(requested)]
