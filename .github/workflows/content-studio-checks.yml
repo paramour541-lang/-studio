@@ -1,0 +1,20 @@
+name: Content Studio quality checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile core modules
+        run: python -m compileall -q server.py content_standard.py video_analyzer.py revision_engine.py autonomous_editor.py
+      - name: Validate video analyzer safety and QA
+        run: python -m unittest -v test_video_analyzer
