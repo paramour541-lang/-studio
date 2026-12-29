@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>СТРОЙКИТ — Конструктор контент-стратегии</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f7;--card:#fff;--ink:#17212b;--muted:#66727d;--line:#dce2e6;--accent:#287b72;--soft:#eaf3f1;--warn:#fcf1da}
+@media(prefers-color-scheme:dark){:root{--bg:#111719;--card:#1b2528;--ink:#edf3f4;--muted:#a8b5b8;--line:#344246;--accent:#75c7b9;--soft:#233a37;--warn:#433921}}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;margin:0}
+main{max-width:1180px;padding:22px 18px 70px;margin:auto}a{color:var(--accent)}
+h1{font-size:clamp(23px,4vw,36px);margin:7px 0}h2{font-size:20px;margin:12px 0 7px}h3{font-size:15px;margin:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+.note{font-size:13px;color:var(--muted)}.chip{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:3px 9px;font-size:12px}
+.btn{background:var(--card);color:var(--ink);font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}.btn.main{background:var(--accent);border-color:transparent;color:#fff}.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+select{font:inherit;width:100%;background:var(--card);color:var(--ink);padding:11px;border:1px solid var(--line);border-radius:10px}
+.step{border:1px solid var(--line);padding:13px;border-radius:11px;min-width:0}.step p{margin:8px 0}
+.shot{border-left:3px solid var(--accent);padding:7px 12px;margin:10px 0;background:var(--soft);border-radius:0 10px 10px 0}
+.notice{background:var(--warn);padding:12px;border-radius:10px;font-size:13px}
+details{margin-top:9px}summary{cursor:pointer;font-weight:650}ul{padding-left:22px}
+#status{min-height:20px;margin:10px 0}
+@media(max-width:750px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<div class="row"><a href="/studio">← Content Studio</a><a href="/studio/problems">Банк проблем</a><span class="chip">Конструктор · Предпродакшн</span></div>
+<h1>Конструктор контент-стратегии</h1>
+<p class="note">14 последовательных операций от исходной проблемы до сценарного пакета. Используются существующий Банк проблем, товарные ограничения, шесть концептов и стандарт v0.3. Продакшн и платные генерации здесь не запускаются.</p>
+<section class="card">
+<h2>1. Исходная проблема</h2>
+<p class="note">Выбери проблему из банка или оставь предложенную системой. Редакционные гипотезы не объявляются проверенными фактами.</p>
+<select id="problem" aria-label="Проблемная ситуация"><option value="">Загрузка Банка проблем…</option></select>
+<div class="row" style="margin-top:12px">
+ <button class="btn main" id="compose" disabled>Сформировать стратегию и предпродакшн</button>
+ <button class="btn" id="refresh">Обновить Банк проблем</button>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+<section class="card" id="result" hidden>
+<div class="row"><h2 id="title" style="flex:1"></h2><span class="chip" id="state"></span></div>
+<div class="grid">
+ <div><h3>Сценарная механика</h3><div id="mechanic"></div></div>
+ <div><h3>Стандарт v0.3</h3><div id="qa"></div></div>
+</div>
+<h2>Полная цепочка из 14 операций</h2>
+<div class="grid" id="steps"></div>
+<h2>Режиссёрская последовательность</h2>
+<div id="shots"></div>
+<p class="notice" id="limitations"></p>
+<div class="row"><button id="copy" class="btn">Скопировать пакет</button></div>
+</section>
+</main><script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let report=null,problems=[];
+async function api(url,method='GET',body){const r=await fetch(url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json();if(!r.ok)throw Error(data.error||'Ошибка запроса');return data}
+function status(s,bad=false){$('status').textContent=s;$('status').style.color=bad?'#bd4848':'var(--accent)'}
+async function load(){
+ $('compose').disabled=true;
+ try{
+  const result=await api('/studio/api/problem-bank');
+  problems=result.items||[];
+  $('problem').innerHTML=problems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.id)+' · '+esc(p.situation)+'</option>').join('');
+  $('compose').disabled=!problems.length;
+  status('В банке доступно проблем: '+problems.length+'. Исходные данные не изменяются.');
+ }catch(e){status('Банк проблем недоступен: '+e.message,true);$('problem').innerHTML='<option value="">Нет данных</option>'}
+}
+function describe(v){
+ if(v===null||v===undefined)return 'Нет данных';
+ if(typeof v==='string'||typeof v==='number'||typeof v==='boolean')return esc(v);
+ if(Array.isArray(v))return v.map(x=>'<li>'+describe(x)+'</li>').join('');
+ if(typeof v==='object')return Object.entries(v).map(([k,x])=>'<p><b>'+esc(k)+':</b> '+(Array.isArray(x)?'<ul>'+describe(x)+'</ul>':typeof x==='object'?'<div class="note">'+describe(x)+'</div>':describe(x))+'</p>').join('');
+ return '';
+}
+function paint(d){
+ report=d;$('result').hidden=false;
+ $('title').textContent=d.title||'Проект';
+ $('state').textContent=d.status==='ready_for_editorial_approval'?'На согласование':'Нужны подтверждения';
+ $('mechanic').textContent=d.mechanic||'';
+ $('qa').textContent='Предпродакшн: '+(d.qa?.passed??0)+' пройдено, '+(d.qa?.failed?.length??0)+' не пройдено. Это проверка наличия элементов, не внешняя оценка качества.';
+ $('steps').innerHTML=(d.operations||[]).map(op=>'<article class="step"><span class="chip">Этап '+esc(op.id)+'</span><h3>'+esc(op.name)+'</h3><details><summary>Посмотреть результат</summary>'+describe(op.result)+'</details></article>').join('');
+ $('shots').innerHTML=(d.storyboard||[]).map(f=>'<div class="shot"><b>Кадр '+esc(f.number)+' · '+esc(f.start)+'–'+esc(f.end)+' с · '+esc(f.purpose)+'</b><p>'+esc(f.action)+'</p><p class="note">Камера: '+esc(f.camera)+' · Звук: '+esc(f.sound)+'</p></div>').join('');
+ $('limitations').textContent=d.note||'';
+}
+$('compose').onclick=async()=>{const id=$('problem').value;if(!id)return status('Нет выбранной проблемы',true);$('compose').disabled=true;status('');try{const d=await api('/studio/api/strategy/compose','POST',{problem_id:id});paint(d);status('Редакционная структура сформирована. Технические подтверждения и финальная озвучка ещё требуют работы.')}catch(e){status(e.message,true)}finally{$('compose').disabled=false}};
+$('refresh').onclick=load;
+$('copy').onclick=async()=>{if(!report)return;try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));status('Пакет скопирован.')}catch(e){status('Не удалось скопировать.',true)}};
+load();
+</script></body></html>
