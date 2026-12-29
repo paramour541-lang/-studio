@@ -10,6 +10,7 @@ from live_research import LiveResearch
 from profile_strategy import build_profile_strategy
 from video_analytics import normalize_rows, summarize, validate_change_proposal
 from content_studio import catalog as studio_catalog, clean_idea, scenario_drafts, validate_stage, STAGES, next_stage, factual_analysis
+from problem_bank import seed_problems, summarize_bank
 import base64, binascii, hmac, json, os, re, uuid, urllib.parse
 
 MAX_BODY = 2_000_000
@@ -69,6 +70,12 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/studio':
             data=Path(__file__).with_name('studio.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
+        if path=='/studio/problems':
+            data=Path(__file__).with_name('problems.html').read_bytes()
+            return self.respond(data,content_type='text/html; charset=utf-8')
+        if path=='/studio/api/problem-bank/seed-preview':
+            rows=seed_problems()
+            return self.send_json({'items':rows, **summarize_bank(rows), 'note':'Это редакционные кандидаты из матрицы, не подтверждённые факты о покупателях.'})
         if path=='/studio/api/catalog': return self.send_json(studio_catalog())
         if path=='/':
             data=Path(__file__).with_name('index.html').read_bytes()
@@ -78,6 +85,9 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/studio/api/projects':
                 rows=db.all('studio_projects',limit=400)
                 return self.send_json({'projects':rows,'count':len(rows)})
+            if path=='/studio/api/problem-bank':
+                rows=db.all('studio_problem_bank',limit=2000)
+                return self.send_json({'items':rows, **summarize_bank(rows)})
             detail=re.fullmatch(r'/studio/api/projects/([0-9a-fA-F-]{36})',path)
             if detail:
                 rows=db.request('studio_projects',{'id':'eq.'+detail.group(1),'select':'*','limit':1}) or []
@@ -112,6 +122,19 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/studio/api/drafts':
             try:return self.send_json(scenario_drafts(payload.get('idea')))
             except ValueError as exc:return self.send_json({'error':str(exc)},400)
+        if path=='/studio/api/problem-bank/seed':
+            try:
+                db=Supabase()
+                existing=db.all('studio_problem_bank',limit=2000)
+                existing_ids={r['id'] for r in existing}
+                fresh=[r for r in seed_problems() if r['id'] not in existing_ids]
+                if fresh: db.add('studio_problem_bank',fresh)
+                return self.send_json({'inserted':len(fresh),'existing':len(existing),
+                  'count':len(existing)+len(fresh),'status':'seeded',
+                  'note':'Добавлены только редакционные кандидаты из матрицы; статус проверки не повышен автоматически.'})
+            except Exception:
+                self.log_error('Problem bank seed failed (details suppressed)')
+                return self.send_json({'error':'Не удалось заполнить банк. Выполните problem_bank_migration.sql в существующем Supabase.'},503)
         if path=='/studio/api/projects':
             try:
                 idea=clean_idea(payload.get('idea'))
