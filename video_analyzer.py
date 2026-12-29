@@ -60,7 +60,7 @@ def _mp4(payload):
 
 def _transcribe(mp4,key):
     boundary="----stroykit"+uuid.uuid4().hex;sep=b"--"+boundary.encode("ascii")
-    body=(sep+b"\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\ngpt-transcribe\r\n"+
+    body=(sep+b"\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\ngpt-4o-mini-transcribe\r\n"+
       sep+b"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"original.mp4\"\r\n"+
       b"Content-Type: video/mp4\r\n\r\n"+mp4+b"\r\n"+sep+b"--\r\n")
     return str(_request(API+"/audio/transcriptions",body,"multipart/form-data; boundary="+boundary,key).get("text") or "")[:12_000]
