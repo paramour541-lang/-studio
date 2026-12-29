@@ -55,17 +55,18 @@ function status(s,bad=false){$('status').textContent=s;$('status').style.color=b
 async function load(){
  $('compose').disabled=true;
  try{
-  let result;
+  let result,fallback=false;
   try {
     result=await api('/studio/api/problem-bank');
   } catch(e) {
+    fallback=true;
     result=await api('/studio/api/problem-bank/seed-preview');
-    status('Supabase недоступна: показаны исходные редакционные кандидаты из матрицы.',true);
   }
   problems=result.items||[];
   $('problem').innerHTML=problems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.id)+' · '+esc(p.situation)+'</option>').join('');
   $('compose').disabled=!problems.length;
-  status('В банке доступно проблем: '+problems.length+'. Исходные данные не изменяются.');
+  status((fallback?'Supabase недоступна: показаны только исходные редакционные гипотезы. ':'')+
+    'В банке доступно ситуаций: '+problems.length+'. Исходные данные не изменяются.',fallback);
  }catch(e){status('Банк проблем недоступен: '+e.message,true);$('problem').innerHTML='<option value="">Нет данных</option>'}
 }
 function describe(v){
