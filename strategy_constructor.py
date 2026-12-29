@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from profile_strategy import PRODUCTS, PAIN_CATEGORIES
 from content_standard import RUBRIC
+from strategy_variants import choose as choose_variant
 
 OPERATIONS=(
  ("01","Проверить проблему"),("02","Связать товар"),
@@ -203,7 +204,7 @@ def compose(problem):
     situation=str(problem.get("situation") or "").strip()
     if len(situation)<20:raise ValueError("Нужна конкретная ситуация")
     source=str(problem.get("source_url") or "").strip()
-    story=PRODUCT_STORIES[pid]
+    story,story_origin=choose(problem,PRODUCT_STORIES[pid])
     mechanic=story["mechanic"]
     promise=story["promise"]
     issue=str(problem.get("consequence") or "").strip()
@@ -234,7 +235,7 @@ def compose(problem):
       {"id":"02","result":{"product_id":pid,"name":product_name,"why":"Соответствие назначению — только при выполнении технических проверок","checks":PRODUCTS[pid].get("checks",[])}},
       {"id":"03","result":{"universal_interest":human,"audience":"Холодный зритель без предполагаемого намерения покупки"}},
       {"id":"04","result":{"main_idea":promise,"view_promise":promise,"commercial_role":"Товар как часть решения, не случайная реклама"}},
-      {"id":"05","result":{"mechanic":mechanic,"mechanic_label":dict(MECHANICS)[mechanic],"reason":story["human"]}},
+      {"id":"05","result":{"mechanic":mechanic,"mechanic_label":dict(MECHANICS)[mechanic],"reason":story["human"],"story_origin":story_origin}},
       {"id":"06","result":{"concepts":list(CONCEPT_BY_MECHANIC[mechanic]),"scqa":scqa}},
       {"id":"07","result":{"storyline":[{"purpose":x["purpose"],"action":x["action"]} for x in shots],"ending":shots[-1]["action"]}},
       {"id":"08","result":{"technical_checks":story["checks"],"proof_status":"requires_instruction_review"}},
@@ -278,6 +279,7 @@ def compose(problem):
     fixes=[]
     if not gates["K01"]:fixes.append("Подтвердить реальность ситуации внешним наблюдением или первоисточником.")
     if not gates["K19"]:fixes.append("Проверить техническую применимость выбранного изделия и узла по инструкции и конкретному исполнению.")
+    if story_origin!="problem_specific_draft":fixes.append("Адаптировать сценарий под конкретную проблему: сейчас показан товарный пример, а не сюжет по этому наблюдению.")
     steps.append({"id":"14","result":{"fixes":fixes,
       "review_status":"draft_needs_evidence" if fixes else "ready_for_editorial_approval",
       "approved":False}})
@@ -287,6 +289,6 @@ def compose(problem):
       "operations":[{"id":op,"name":name,**next(s for s in steps if s["id"]==op)}
                     for op,name in OPERATIONS],
       "storyboard":shots,"scqa":scqa,"mechanic":dict(MECHANICS)[mechanic],
-      "technical_checks":story["checks"],"qa":steps[12]["result"],
+      "technical_checks":story["checks"],"qa":steps[12]["result"],"story_origin":story_origin,
       "note":"Редакционный прототип на основе товарной библиотеки: материал подготовлен, но качество по K01–K20 ещё не подтверждено. Техническое доказательство, финальные ракурсы и озвучка требуют отдельной проверки. Не считать готовым к генерации."
     }
