@@ -97,8 +97,12 @@ def inspect_project(project: dict, observations: dict | None = None, video_inspe
         note="Нужна содержательная проверка сценария или видеодоказательство; автопрохождение запрещено."
         evidence=""
         if not prerequisites[cid]:
-            status="fail"
-            note="Недостаточно исходных материалов: "+definition["fix"]
+            if definition["phase"]=="production" and not video_inspected:
+                status="not_checked"
+                note="Проверка ждёт готовый MP4 и достоверный анализ кадров или звука."
+            else:
+                status="fail"
+                note="Недостаточно исходных материалов: "+definition["fix"]
         elif isinstance(obs,dict):
             status_value=obs.get("status")
             evidence=_str(obs.get("evidence"))
