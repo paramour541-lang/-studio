@@ -98,6 +98,29 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/studio/api/catalog': return self.send_json(studio_catalog())
         if path=='/studio/api/content-standard': return self.send_json(qa_catalog())
         if path=='/studio/api/video-analyzer/capabilities': return self.send_json(video_capabilities())
+        if path=='/studio/api/storage-diagnostic':
+            # Authenticated, read-only, no credentials or private rows returned.
+            try:
+                db=Supabase()
+            except (ValueError, KeyError) as exc:
+                return self.send_json({'status':'configuration_error','hint':'Проверьте SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY. Переменные должны содержать значения, а не только названия.'})
+            results={}
+            for table in ('studio_projects','studio_problem_bank'):
+                try:
+                    db.request(table, {'select':'id','limit':1})
+                    results[table]='accessible'
+                except __import__('urllib').error.HTTPError as error:
+                    code=error.code
+                    results[table]=('not_found_or_migration' if code in (404,406)
+                                    else 'authorization_error' if code in (401,403)
+                                    else 'http_'+str(code))
+                except Exception:
+                    results[table]='connection_error'
+            good=all(x=='accessible' for x in results.values())
+            return self.send_json({'status':'ok' if good else 'requires_attention',
+              'tables':results,
+              'hint':'Если таблица не найдена — проверьте SQL миграции в правильном проекте Supabase. При ошибке авторизации сверьте серверный ключ и URL. Видеоанализ без проекта доступен отдельно.'})
+
         if path=='/':
             data=Path(__file__).with_name('index.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
