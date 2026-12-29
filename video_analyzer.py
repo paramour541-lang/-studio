@@ -138,13 +138,17 @@ def analyze(payload,project=None):
         if len(evidence)<16:continue
         # Samples and transcript cannot certify complete motion or audio.
         if status=="pass" and cid in ("K14","K15","K16","K17"):continue
+        # Claims of real buyer evidence require independently verified sources, not sampled video.
+        if cid=="K01" and status=="pass":continue
+        # Spoken words alone do not prove sound design or synchronization.
+        if cid=="K17" and status=="fail" and not mp4:continue
         observations[cid]={"status":status,"evidence":evidence}
     virtual={**project}
     production=dict(virtual.get("production") or {})
     production.setdefault("silent_video_url","uploaded-for-transient-review")
     if mp4:production.setdefault("final_video_url","uploaded-for-transient-review")
     virtual["production"]=production
-    qa=inspect_project(virtual,observations=observations,video_inspected=True)
+    qa=inspect_project(virtual,observations=observations,video_inspected=True,external_video=True)
     return {
         "rubric":"v0.3","frames_analyzed":[f["time"] for f in frames],
         "audio_status":audio_status,"transcript":transcript,
