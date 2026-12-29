@@ -97,10 +97,12 @@ class Handler(BaseHTTPRequestHandler):
                     rows=db.all('studio_problem_bank',limit=2000)
                 return self.send_json({'items':rows, **summarize_bank(rows)})
             if path=='/studio/api/autopilot/preview':
-                problems=db.all('studio_problem_bank',limit=2000)
-                if not problems:
-                    db.add('studio_problem_bank',seed_problems())
-                    problems=db.all('studio_problem_bank',limit=2000)
+                problems=seed_problems()
+                try:
+                    stored=db.all('studio_problem_bank',limit=2000)
+                    if stored: problems=stored
+                except Exception:
+                    self.log_error('Problem bank unavailable; using source-linked seed candidates for preview')
                 projects=db.all('studio_projects',limit=1000)
                 return self.send_json(autopilot_preview(problems,projects,limit=3))
             detail=re.fullmatch(r'/studio/api/projects/([0-9a-fA-F-]{36})',path)
@@ -143,10 +145,12 @@ class Handler(BaseHTTPRequestHandler):
                 if requested is not None and (not isinstance(requested,list) or len(requested)>3 or any(not isinstance(i,str) for i in requested)):
                     return self.send_json({'error':'problem_ids: ожидается список до трёх ID'},400)
                 db=Supabase()
-                problems=db.all('studio_problem_bank',limit=2000)
-                if not problems:
-                    db.add('studio_problem_bank',seed_problems())
-                    problems=db.all('studio_problem_bank',limit=2000)
+                problems=seed_problems()
+                try:
+                    stored=db.all('studio_problem_bank',limit=2000)
+                    if stored: problems=stored
+                except Exception:
+                    self.log_error('Problem bank unavailable; using source-linked seed candidates for portfolio')
                 old=db.all('studio_projects',limit=1000)
                 pending=[p for p in old if p.get('stage')=='preproduction' and not (p.get('preproduction') or {}).get('approved') and str((p.get('idea') or {}).get('source_note') or '').startswith('Банк проблем ')]
                 if pending:
