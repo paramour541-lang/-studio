@@ -3,7 +3,7 @@ import os, json, urllib.request, urllib.parse
 
 ALLOWED_TABLES = {
     'nodes', 'edges', 'evidence', 'edge_evidence', 'hypotheses', 'research_log',
-    'video_metrics', 'rule_change_proposals', 'studio_projects', 'studio_events'
+    'video_metrics', 'rule_change_proposals', 'studio_projects', 'studio_events', 'studio_problem_bank'
 }
 
 class Supabase:
