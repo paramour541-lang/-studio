@@ -87,6 +87,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({'projects':rows,'count':len(rows)})
             if path=='/studio/api/problem-bank':
                 rows=db.all('studio_problem_bank',limit=2000)
+                if not rows:
+                    initial=seed_problems()
+                    db.add('studio_problem_bank',initial)
+                    rows=db.all('studio_problem_bank',limit=2000)
                 return self.send_json({'items':rows, **summarize_bank(rows)})
             detail=re.fullmatch(r'/studio/api/projects/([0-9a-fA-F-]{36})',path)
             if detail:
