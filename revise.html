@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>СТРОЙКИТ — Переработка ролика</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f7;--card:#fff;--ink:#17212b;--muted:#66727d;--line:#dce2e6;--accent:#287b72;--soft:#eaf3f1;--warning:#fcf1da}
+@media(prefers-color-scheme:dark){:root{--bg:#111719;--card:#1b2528;--ink:#edf3f4;--muted:#a8b5b8;--line:#344246;--accent:#75c7b9;--soft:#233a37;--warning:#433921}}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;margin:0}main{max-width:1160px;margin:auto;padding:20px 18px 70px}
+a{color:var(--accent)}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}h2{font-size:19px;margin:6px 0 12px}h3{font-size:16px;margin:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+.note{font-size:13px;color:var(--muted)}.chip{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:3px 9px;font-size:12px}
+.btn{background:var(--card);color:var(--ink);font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+.btn.main{background:var(--accent);color:white;border-color:transparent}.btn:disabled{opacity:.55;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.plan{border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.plan p{overflow-wrap:anywhere}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+select{font:inherit;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--card);color:var(--ink);width:100%;margin-top:5px}
+.alert{background:var(--warning);padding:11px;border-radius:9px}.note a{overflow-wrap:anywhere}
+#status{min-height:20px;margin-top:8px}li{margin:5px 0}
+@media(max-width:850px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<div class="row"><a href="/studio">← Content Studio</a><a href="/studio/autopilot">Автономная редакция</a><span class="chip">Оригинал сохраняется неизменным</span></div>
+<h1>Переработка существующего ролика</h1>
+<p class="note">Выбери ранее сохранённый проект. Система предложит три самостоятельных плана переработки с учётом шести концептов, товарной задачи и фактической статистики, если она доступна.</p>
+<section class="card">
+<h2>Исходный проект</h2>
+<label for="source">Проекты из Content Studio</label><select id="source"><option value="">Загрузка проектов…</option></select>
+<div class="row" style="margin-top:12px"><button class="btn main" id="diagnose" disabled>Сравнить варианты переработки</button><button class="btn" id="reload">Обновить список</button></div>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+<section class="card" id="report" hidden>
+<h2>Диагностика по данным проекта</h2>
+<div id="sourceInfo"></div><div class="alert" id="scope"></div>
+<h3>Сравнение трёх подходов</h3><div class="grid" id="plans"></div>
+</section>
+<section class="card">
+<h2>Контроль качества перед продакшном</h2>
+<p>Эта версия модуля анализирует сохранённые сценарии, сведения о ролике и связанные показатели публикаций. Она <strong>пока не просматривает видеокадры и не прослушивает оригинал</strong>. Чтобы утверждать покадровые изменения, потребуется отдельный этап видеоанализа MP4.</p>
+<p class="note">Ни один сценарный вариант не удаляет исходный ролик, не списывает средства на генерацию, не публикуется без утверждения.</p>
+</section>
+</main><script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let current=null;
+async function api(url,method='GET',body){const r=await fetch(url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Ошибка сервера');return d}
+function notify(text,err=false){$('status').textContent=text;$('status').style.color=err?'#b24a3b':'var(--accent)'}
+async function load(){notify('');$('diagnose').disabled=true;try{
+ const d=await api('/studio/api/projects');const items=(d.projects||[]).filter(p=>p.id&&p.idea);
+ $('source').innerHTML='<option value="">Выбери проект</option>'+items.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+' · '+esc(p.stage)+'</option>').join('');
+ $('diagnose').disabled=false;if(!items.length)notify('Сохранённых проектов пока нет. Создай проект через автономную редакцию.');
+}catch(e){notify(e.message,true)}}
+function show(data){
+ current=data;$('report').hidden=false;
+ const link=data.source_video_url?'<p><strong>Сохранённая ссылка на оригинал:</strong> <a href="'+esc(data.source_video_url)+'" target="_blank" rel="noopener noreferrer">Открыть файл или публикацию</a></p>':'<p class="note">В проекте нет ссылки на исходное видео. Для покадровой сверки понадобится файл MP4.</p>';
+ $('sourceInfo').innerHTML='<p><strong>Исходный ролик:</strong> '+esc(data.original_title)+'</p>'+link+
+ '<p><strong>Исходный хук:</strong> '+esc(data.original_hook)+'</p>'+
+ '<p><strong>Фактические метрики:</strong> '+(data.metrics_available?'Есть записи':'Не загружены')+'</p>'+
+ '<ul>'+(data.factual_metrics||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+
+ '<p class="note">'+esc(data.evidence_note)+'</p>';
+ $('scope').textContent=data.scope_note;
+ $('plans').innerHTML=(data.plans||[]).map(p=>'<article class="plan"><span class="chip">'+esc(p.name)+'</span>'+
+ '<h3>Новый хук</h3><p>'+esc(p.hook)+'</p>'+
+ '<h3>Что изменить</h3><ol>'+p.changes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'+
+ '<p class="note">Концепты: '+esc((p.concepts||[]).join(' · '))+'</p>'+
+ '<p class="note">'+esc(p.estimate)+'</p>'+
+ '<button class="btn main" data-mode="'+esc(p.id)+'">Создать версию на утверждение</button></article>').join('');
+ document.querySelectorAll('[data-mode]').forEach(x=>x.onclick=()=>create(x.dataset.mode));
+}
+async function create(mode){const btn=document.querySelector('[data-mode="'+mode+'"]');btn.disabled=true;try{
+ const d=await api('/studio/api/revisions/create','POST',{source_id:current.source_id,mode});
+ notify(d.reused?'Такой черновик уже существует. Открой его в Content Studio.':'Новая версия создана. Открой её в Content Studio для утверждения.');
+ const p=document.createElement('p');p.innerHTML='<a href="/studio">Перейти к новой версии в Content Studio</a>';btn.parentElement.appendChild(p);
+}catch(e){notify(e.message,true)}finally{btn.disabled=false}}
+$('diagnose').onclick=async()=>{if(!$('source').value)return notify('Выбери исходный проект',true);notify('');try{const d=await api('/studio/api/revisions/preview','POST',{source_id:$('source').value});show(d)}catch(e){notify(e.message,true)}};
+$('reload').onclick=load;
+load();
+</script></body></html>
