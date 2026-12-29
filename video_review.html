@@ -98,6 +98,30 @@ $('analyze').onclick=async()=>{
  }catch(e){note(e.message,true)}finally{enable()}
 };
 $('copy').onclick=async()=>{if(!report)return;const s=JSON.stringify(report,null,2);try{await navigator.clipboard.writeText(s);note('Отчёт скопирован')}catch(e){note('Не удалось скопировать: проверь разрешение буфера',true)}};
-(async()=>{try{const [state,projects]=await Promise.all([api('/studio/api/video-analyzer/capabilities'),api('/studio/api/projects')]);cap=state;$('configured').textContent=state.configured?'Мультимодальный API подключён. Анализ выполняется только по твоему подтверждению.':'Мультимодальный API ещё не подключён. Нужна переменная OPENAI_API_KEY в Render Environment.';
-$('project').innerHTML='<option value="">Без привязки к проекту</option>'+(projects.projects||[]).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');enable()}catch(e){$('configured').textContent='Не удалось проверить подключение: '+e.message}})();
+(async()=>{
+  // Project lookup is OPTIONAL. A Supabase failure must not hide the independent API status.
+  const results=await Promise.allSettled([
+    api('/studio/api/video-analyzer/capabilities'),
+    api('/studio/api/projects')
+  ]);
+  if(results[0].status==='fulfilled'){
+    cap=results[0].value;
+    $('configured').textContent=cap.configured
+      ? 'Мультимодальный API подключён. Анализ выполняется только после подтверждения.'
+      : 'Мультимодальный API не подключён: OPENAI_API_KEY отсутствует в Render Environment.';
+  }else{
+    $('configured').textContent='Проверка API не удалась: '+results[0].reason.message;
+  }
+  if(results[1].status==='fulfilled'){
+    const projects=results[1].value;
+    $('project').innerHTML='<option value="">Без привязки к проекту</option>'+
+      (projects.projects||[]).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');
+    $('project').disabled=false;
+  }else{
+    $('project').innerHTML='<option value="">Без привязки к проекту (Supabase недоступна)</option>';
+    $('project').disabled=true;
+    note('Список проектов временно недоступен. MP4 можно проверять без привязки к базе. '+results[1].reason.message,true);
+  }
+  enable();
+})();
 </script></body></html>
