@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>СТРОЙКИТ — Банк проблем</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f7;--card:#fff;--ink:#17212b;--muted:#66727d;--line:#dce2e6;--accent:#287b72;--soft:#eaf3f1;--warning:#fcf1da}
+@media(prefers-color-scheme:dark){:root{--bg:#111719;--card:#1b2528;--ink:#edf3f4;--muted:#a8b5b8;--line:#344246;--accent:#75c7b9;--soft:#233a37;--warning:#433921}}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;margin:0}
+main{max-width:1160px;margin:auto;padding:22px 18px 70px}
+a{color:var(--accent)}h1{margin:4px 0 6px;font-size:clamp(23px,4vw,36px)}h2{font-size:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+.note{font-size:13px;color:var(--muted)}.chip{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:3px 9px;font-size:12px}
+.btn{background:var(--card);color:var(--ink);font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+.btn.main{background:var(--accent);color:white;border-color:transparent}.btn:disabled{opacity:.5;cursor:default}
+.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}label{font-weight:600;display:block;font-size:13px;margin-bottom:4px}
+select,input{font:inherit;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--card);color:var(--ink);width:100%}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.problem{border:1px solid var(--line);border-radius:12px;padding:14px}
+.problem h3{margin:9px 0 5px;font-size:16px}.problem p{margin:5px 0}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.counter{font-size:24px;font-weight:700}.alert{background:var(--warning);padding:10px;border-radius:9px}
+small{font-size:12px}#status{min-height:20px;margin-top:8px}
+@media(max-width:750px){.grid,.filters{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<div class="row"><a href="/studio">← Content Studio</a><span class="chip">Общая Supabase · Портреты не изменяются</span></div>
+<h1>Банк проблем СТРОЙКИТ</h1>
+<p class="note">Конкретные ситуации → универсальный интерес → сценарные возможности → товар. Каждая запись сохраняет происхождение и степень проверки. Не выдаём редакционные предположения за факты покупателей.</p>
+<section class="card">
+<div class="row"><div><div class="counter" id="count">—</div><div class="note">записей в банке</div></div><div style="flex:1"></div>
+<button class="btn" id="preview">Посмотреть исходные 20</button><button class="btn main" id="seed">Первичное заполнение</button></div>
+<p class="note">Исходные 20 — редакционные кандидаты из существующей матрицы. Кнопка заполнения добавляет отсутствующие ID и не изменяет ранее сохранённые записи.</p>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+<section class="card">
+<h2>Фильтры</h2>
+<div class="filters">
+<div><label for="product">Товар</label><select id="product"><option value="">Все товары</option></select></div>
+<div><label for="state">Статус</label><select id="state"><option value="">Все статусы</option><option value="candidate">Кандидат</option><option value="reviewed">Проверяется</option><option value="approved">Утверждено</option><option value="archived">Архив</option></select></div>
+<div><label for="search">Поиск по ситуации</label><input id="search" placeholder="Например, снег с крыши"></div>
+</div>
+</section>
+<section class="card"><div class="row"><h2 style="margin-right:auto">Ситуации</h2><span class="note" id="shown"></span></div><div class="grid" id="items"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let items=[],catalog=null;
+const status=(msg,err=false)=>{$('status').textContent=msg;$('status').style.color=err?'#b24a3b':'var(--accent)'};
+async function api(url,method='GET',body){const response=await fetch(url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const raw=await response.json();if(!response.ok)throw Error(raw.error||'Ошибка сервера');return raw}
+const productName=id=>(catalog?.products||[]).find(p=>p.id===id)?.name||id;
+function render(){
+  const product=$('product').value,st=$('state').value,q=$('search').value.toLowerCase().trim();
+  const found=items.filter(x=>(!product||x.product_id===product)&&(!st||x.state===st)&&(!q||[x.situation,x.human_interest,x.consequence,x.id].join(' ').toLowerCase().includes(q)));
+  $('count').textContent=String(items.length);$('shown').textContent='Показано '+found.length;
+  $('items').innerHTML=found.length?found.map(x=>`<article class="problem">
+  <div class="row"><span class="chip">${esc(x.id)}</span><span class="chip">${esc(x.pain_code)}</span><span class="chip">${esc(x.state==='candidate'?'Кандидат':x.state||'—')}</span></div>
+  <h3>${esc(x.situation)}</h3><div class="note"><strong>Товар:</strong> ${esc(productName(x.product_id))}</div>
+  <p><strong>Последствие:</strong> ${esc(x.consequence)}</p>
+  <p><strong>Массовый интерес:</strong> ${esc(x.human_interest)}</p>
+  <p><strong>Сценарные механики:</strong> ${esc((x.creative_angles||[]).join(' · '))}</p>
+  <div class="note"><strong>Основание:</strong> ${esc(x.source_type)} · ${esc(x.evidence_status)} · ${esc((x.portrait_refs||[]).join(', '))}</div>
+  ${x.source_url?`<small><a target="_blank" rel="noopener noreferrer" href="${esc(x.source_url)}">Исходная матрица / источник</a></small>`:''}
+  </article>`).join(''):'<p class="note">Нет записей по выбранным фильтрам.</p>';
+}
+async function load(preview=false){try{
+const d=await api(preview?'/studio/api/problem-bank/seed-preview':'/studio/api/problem-bank');
+items=d.items||[];render();
+status(preview?'Предпросмотр исходного набора. Записи ещё не сохранены.':'Загружено записей: '+items.length);
+}catch(e){status(e.message,true);items=[];render()}}
+$('preview').onclick=()=>load(true);
+$('seed').onclick=async()=>{if(!confirm('Добавить отсутствующие исходные кандидаты в Supabase? Существующие записи не изменятся.'))return;
+$('seed').disabled=true;try{const d=await api('/studio/api/problem-bank/seed','POST',{});status('Добавлено: '+d.inserted+'; уже было: '+d.existing);await load()}catch(e){status(e.message,true)}finally{$('seed').disabled=false}};
+['product','state','search'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+(async()=>{try{catalog=await api('/studio/api/catalog');const opts=(catalog.products||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');$('product').insertAdjacentHTML('beforeend',opts);await load()}catch(e){status(e.message,true)}})();
+</script></body></html>
