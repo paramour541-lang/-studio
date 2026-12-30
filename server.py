@@ -102,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({'items':rows, **summarize_bank(rows), 'note':'Это редакционные кандидаты из матрицы, не подтверждённые факты о покупателях.'})
         if path=='/studio/api/catalog': return self.send_json(studio_catalog())
         if path=='/studio/api/content-standard': return self.send_json(qa_catalog())
-        if path=='/studio/api/strategy/operations': return self.send_json({'operations':[{'id':i,'name':name} for i,name in STRATEGY_OPERATIONS]})
+        if path=='/studio/api/strategy/operations': return self.send_json({'operations':[{'id':i,'name':name} for i,name in STRATEGY_OPERATIONS], 'workflow_focus':os.environ.get('STROYKIT_WORKFLOW_FOCUS','preproduction')})
         if path=='/studio/api/video-analyzer/capabilities': return self.send_json(video_capabilities())
         if path=='/studio/api/storage-diagnostic':
             # Authenticated, read-only, no credentials or private rows returned.
