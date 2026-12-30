@@ -39,6 +39,9 @@ details{margin-top:9px}summary{cursor:pointer;font-weight:650}ul{padding-left:22
  <div><h3>Сценарная механика</h3><div id="mechanic"></div></div>
  <div><h3>Стандарт v0.3</h3><div id="qa"></div></div>
 </div>
+<h2>Пакет предпродакшна</h2>
+<p class="note">Пять обязательных разделов и контроль качества. Пока остаются пробелы, статус не может быть «Утверждено».</p>
+<div id="preprod"></div>
 <h2>Полная цепочка из 14 операций</h2>
 <div class="grid" id="steps"></div>
 <h2>Режиссёрская последовательность</h2>
@@ -82,6 +85,11 @@ function paint(d){
  $('state').textContent=d.status==='ready_for_editorial_approval'?'На согласование':'Нужны подтверждения';
  $('mechanic').textContent=d.mechanic||'';
  $('qa').textContent='Предпродакшн: '+(d.qa?.passed??0)+' пройдено, '+(d.qa?.failed?.length??0)+' не пройдено. Это проверка наличия элементов, не внешняя оценка качества.';
+ const p=d.preproduction_package||{},sec=p.sections||{};
+ const labels={idea:'1. Паспорт идеи',script:'2. Сценарий',director:'3. Режиссёрский и технический план',storyboard:'4. Подробная раскадровка',sound:'5. Звуковой план',qa:'6. Контроль качества'};
+ $('preprod').innerHTML='<p class="notice">'+(p.ready_for_approval?'Пакет можно передавать на утверждение.':'Черновик: ещё нельзя утверждать или отправлять в производство.')+'</p>'+
+ Object.entries(labels).map(([id,label])=>'<details class="card"><summary>'+esc(label)+'</summary>'+describe(sec[id]||{})+'</details>').join('')+
+ '<h3>Что осталось до утверждения</h3>'+(p.gaps?.length?'<ul>'+p.gaps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>Неподтверждённых пробелов не обнаружено.</p>');
  $('steps').innerHTML=(d.operations||[]).map(op=>'<article class="step"><span class="chip">Этап '+esc(op.id)+'</span><h3>'+esc(op.name)+'</h3><details><summary>Посмотреть результат</summary>'+describe(op.result)+'</details></article>').join('');
  $('shots').innerHTML=(d.storyboard||[]).map(f=>'<div class="shot"><b>Кадр '+esc(f.number)+' · '+esc(f.start)+'–'+esc(f.end)+' с · '+esc(f.purpose)+'</b><p>'+esc(f.action)+'</p><p class="note">Камера: '+esc(f.camera)+' · Звук: '+esc(f.sound)+'</p></div>').join('');
  $('limitations').textContent=d.note||'';
