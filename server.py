@@ -552,6 +552,16 @@ def smoke_test_strategy():
             where=(last.name+':'+str(last.lineno)) if last else 'unknown'
             print('STROYKIT PREPRODUCTION TEST '+str(item['id'])+' ERROR '+type(exc).__name__+' AT '+where,flush=True)
             return
+    try:
+        selected=run_preproduction(seed_problems(),[])
+        if not selected.get('available') or not selected['package'].get('sections',{}).get('storyboard',{}).get('shots'):
+            raise ValueError('missing package or storyboard')
+        print('STROYKIT ONE-CLICK PREPRODUCTION TEST: valid draft',flush=True)
+    except Exception as exc:
+        import traceback
+        lines=traceback.extract_tb(exc.__traceback__)
+        location=(lines[-1].name+':'+str(lines[-1].lineno)) if lines else 'unknown'
+        print('STROYKIT ONE-CLICK PREPRODUCTION TEST ERROR '+type(exc).__name__+' AT '+location,flush=True)
     print('STROYKIT PREPRODUCTION TEST: all source-linked candidates assembled',flush=True)
 
 def log_database_health():
