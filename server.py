@@ -345,6 +345,37 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.log_error('One-click preproduction creation failed')
                 return self.send_json({'error':'Не удалось сформировать и сохранить предпродакшн'},503)
+        if path=='/studio/api/preproduction/approve':
+            project_id=payload.get('project_id')
+            if not isinstance(project_id,str) or not re.fullmatch(r'[0-9a-fA-F-]{36}',project_id):
+                return self.send_json({'error':'Неверный ID проекта'},400)
+            try:
+                db=Supabase()
+                rows=db.request('studio_projects',{'id':'eq.'+project_id,'select':'*','limit':1}) or []
+                if not rows:return self.send_json({'error':'Проект не найден'},404)
+                project=rows[0]
+                if project.get('stage')!='preproduction':
+                    return self.send_json({'error':'Проект находится вне предпродакшна'},409)
+                events=db.request('studio_events',{'project_id':'eq.'+project_id,'select':'event_type,snapshot',
+                    'order':'created_at.desc','limit':100}) or []
+                pkg=next((x.get('snapshot') for x in events if x.get('event_type')=='preproduction_package_created'),None)
+                if not isinstance(pkg,dict) or not pkg.get('ready_for_approval') or pkg.get('gaps'):
+                    return self.send_json({'error':'Пакет ещё не прошёл обязательные проверки. Утверждение заблокировано.'},409)
+                if any(x.get('event_type')=='preproduction_revision_requested' and
+                       not (x.get('snapshot') or {}).get('resolved') for x in events):
+                    return self.send_json({'error':'В проекте остаются неисполненные замечания'},409)
+                pre=dict(project.get('preproduction') or {})
+                pre['approved']=True
+                db.update('studio_projects',{'preproduction':pre},{'id':'eq.'+project_id})
+                db.add('studio_events',[{'id':str(uuid.uuid4()),'project_id':project_id,
+                    'event_type':'preproduction_approved','stage':'preproduction',
+                    'summary':'Предпродакшн утверждён, продакшн не запускался.',
+                    'snapshot':{'approved':True,'package_version':pkg.get('version')}}])
+                return self.send_json({'approved':True,
+                    'note':'Предпродакшн утверждён. Платный продакшн не запускается.'},200)
+            except Exception:
+                self.log_error('Preproduction approval failed (details suppressed)')
+                return self.send_json({'error':'Не удалось сохранить утверждение'},503)
         if path=='/studio/api/preproduction/feedback':
             project_id=payload.get('project_id')
             comment=payload.get('comment')
