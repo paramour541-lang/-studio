@@ -5,7 +5,7 @@ Supabase credentials remain server-side.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from supabase_adapter import Supabase
+from supabase_adapter import Supabase, configuration_status
 from live_research import LiveResearch
 from profile_strategy import build_profile_strategy
 from video_analytics import normalize_rows, summarize, validate_change_proposal
@@ -465,7 +465,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({'error':'Could not update proposal. Check migration and proposal ID.'},503)
 
 def log_database_health():
-    # Server startup diagnostic: table access results only. Never log credentials, URLs or row contents.
+    # Server startup diagnostic: categories only; no secrets, hostnames or private rows.
+    state=configuration_status()
+    print('STROYKIT DB CONFIG: '+state,flush=True)
+    if state!='configuration_looks_valid':return
     try:
         db=Supabase()
         for table in ('studio_projects','studio_problem_bank'):
