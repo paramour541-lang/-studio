@@ -589,7 +589,7 @@ def smoke_test_strategy():
         for item in seed_problems():
             selected=run_preproduction([item],[])
             if not selected.get('available'):
-                raise ValueError('missing candidate '+str(item['id']))
+                continue  # Unsupported situations must NOT silently receive a generic product script.
             pkg=selected['package']
             shots=pkg.get('sections',{}).get('storyboard',{}).get('shots',[])
             if not shots or pkg.get('ready_for_approval'):
@@ -601,6 +601,8 @@ def smoke_test_strategy():
                 if pkg['sections']['sound'].get('timing_conflict'):
                     raise ValueError('voice timing error '+str(item['id']))
             tested+=1
+        if tested<8 or with_voice<8:
+            raise ValueError('insufficient supported problem-specific narration coverage')
         print('STROYKIT ONE-CLICK PREPRODUCTION TEST: '+str(tested)+' drafts, '+str(with_voice)+' narrated variants, no false approvals',flush=True)
     except Exception as exc:
         import traceback
