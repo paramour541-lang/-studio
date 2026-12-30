@@ -79,6 +79,12 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/studio':
             data=Path(__file__).with_name('studio.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
+        if path=='/studio/production':
+            data=Path(__file__).with_name('production.html').read_bytes()
+            return self.respond(data,content_type='text/html; charset=utf-8')
+        if path=='/studio/analytics':
+            data=Path(__file__).with_name('analytics.html').read_bytes()
+            return self.respond(data,content_type='text/html; charset=utf-8')
         if path=='/studio/problems':
             data=Path(__file__).with_name('problems.html').read_bytes()
             return self.respond(data,content_type='text/html; charset=utf-8')
