@@ -16,6 +16,7 @@ from revision_engine import plan_revision, build_revision, MODES as REVISION_MOD
 from content_standard import catalog as qa_catalog, inspect_project as qa_inspect
 from video_analyzer import analyze as video_analyze, capabilities as video_capabilities
 from strategy_constructor import compose as compose_strategy, OPERATIONS as STRATEGY_OPERATIONS
+from preproduction_contract import build_package as assemble_preproduction
 import base64, binascii, hmac, json, os, re, uuid, urllib.parse, urllib.error
 
 MAX_BODY = 30_500_000  # optional MP4 Base64 + up to 8 JPEGs; authorized endpoint only.
@@ -288,7 +289,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not rows:
                     rows=[p for p in seed_problems() if p.get('id')==requested]
                 if not rows:return self.send_json({'error':'Проблема не найдена'},404)
-                return self.send_json(compose_strategy(rows[0]))
+                strategy=compose_strategy(rows[0])
+                strategy['preproduction_package']=assemble_preproduction(strategy)
+                return self.send_json(strategy)
             except ValueError as exc:
                 return self.send_json({'error':str(exc)},400)
             except Exception:
