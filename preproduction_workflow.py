@@ -30,6 +30,8 @@ def pick_problem(bank, projects):
         origin=p.get("source_type")
         independently_sourced=origin not in ("matrix","editorial") and evidence in ("verified","observed") and bool(p.get("source_url"))
         specific=draft.get("story_origin")=="problem_specific_draft"
+        # Do not silently substitute a generic product storyboard for an unsupported problem.
+        if not specific:continue
         score=(4 if independently_sourced else 0)+(2 if specific else 0)+(1 if p.get("state")=="approved" else 0)
         candidates.append((score,str(p.get("id") or ""),p,draft))
     candidates.sort(key=lambda t:(-t[0],t[1]))
