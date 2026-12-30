@@ -100,6 +100,15 @@ el('generate').onclick=async()=>{
  catch(e){status(e.message,true)}
  finally{el('generate').disabled=false}
 };
+el('approve').onclick=async()=>{
+ if(!currentId||!packageData?.ready_for_approval)return;
+ el('approve').disabled=true;
+ try{
+  const result=await api('/studio/api/preproduction/approve','POST',{project_id:currentId});
+  status(result.note);
+  el('stage').textContent='Предпродакшн утверждён';
+ }catch(e){status(e.message,true)}
+};
 el('revise').onclick=()=>{el('feedback').hidden=false;el('comment').focus()};
 el('cancel').onclick=()=>{el('feedback').hidden=true;el('comment').value=''};
 el('send').onclick=async()=>{
