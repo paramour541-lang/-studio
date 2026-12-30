@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
+from preproduction_staging import apply_staging
 
 REQUIRED_FRAME_FIELDS=(
  "number","start","end","purpose","composition","action","camera",
@@ -99,6 +100,7 @@ def build_package(strategy: dict, voice: dict | None=None)->dict:
             "safe_area":"Титры и плашка в пределах безопасной зоны платформы.",
             "shot_status":"draft_requires_precise_staging",
         })
+    storyboard=apply_staging(strategy.get("problem_id"),storyboard)
     voice=voice if isinstance(voice,dict) and voice.get("available") else {}
     voice_lines=voice.get("lines") or []
     voice_by_frame={int(item.get("frame") or 0):item for item in voice_lines}
@@ -186,14 +188,17 @@ def validate_package(pkg: dict)->list[str]:
         gaps.append("Проверить технические узлы и применимость товара по инструкции и исходникам.")
     shots=(sections.get("storyboard") or {}).get("shots") or []
     if not shots:gaps.append("Нет покадровой раскадровки.")
+    unstaged=[]
     for shot in shots:
         num=shot.get("number")
         if not all(_str(shot.get(key)) for key in ("composition","action","camera","continuity")):
             gaps.append("Кадр "+str(num)+": нет действия, композиции или правил непрерывности.")
         if shot.get("shot_status")!="verified":
-            gaps.append("Кадр "+str(num)+": зафиксировать старт, действие, результат и ракурс.")
+            unstaged.append(str(num))
         if (shot.get("end") or 0)<=(shot.get("start") or 0):
             gaps.append("Кадр "+str(num)+": неверная длительность.")
+    if unstaged:
+        gaps.append("Проверить и утвердить режиссёрские действия и техническую непрерывность кадров: "+", ".join(unstaged)+".")
     if (sections.get("qa") or {}).get("preproduction_checks",{}).get("failed"):
         gaps.append("Исправить непройденные критерии Content Standard v0.3.")
     return gaps
