@@ -6,6 +6,24 @@ ALLOWED_TABLES = {
     'video_metrics', 'rule_change_proposals', 'studio_projects', 'studio_events', 'studio_problem_bank'
 }
 
+def configuration_status():
+    """Safe diagnostic: categories only, never raw URL, token or hostname."""
+    raw_url=os.environ.get('SUPABASE_URL')
+    raw_key=os.environ.get('SUPABASE_SERVICE_KEY') or os.environ.get('SUPABASE_SERVICE_ROLE_KEY')
+    if not raw_url: return 'url_missing_or_empty'
+    if raw_url != raw_url.strip(): return 'url_has_whitespace'
+    if raw_url[:1] in ("'", '"') or raw_url[-1:] in ("'", '"'): return 'url_has_quotes'
+    try: u=urllib.parse.urlparse(raw_url)
+    except ValueError: return 'url_parse_error'
+    if u.scheme!='https': return 'url_scheme_not_https'
+    if u.username or u.password: return 'url_contains_credentials'
+    if not u.hostname: return 'url_has_no_hostname'
+    if not u.hostname.endswith('.supabase.co'): return 'url_host_not_supabase_project'
+    if u.path not in ('','/') or u.query or u.fragment: return 'url_contains_path_or_query'
+    if not raw_key: return 'service_key_missing_or_empty'
+    if raw_key!=raw_key.strip() or raw_key[:1] in ("'", '"'): return 'service_key_has_whitespace_or_quotes'
+    return 'configuration_looks_valid'
+
 class Supabase:
     def __init__(self, url=None, key=None):
         self.url = (url or os.environ['SUPABASE_URL']).rstrip('/')
