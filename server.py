@@ -584,10 +584,24 @@ def smoke_test_strategy():
             print('STROYKIT PREPRODUCTION TEST '+str(item['id'])+' ERROR '+type(exc).__name__+' AT '+where,flush=True)
             return
     try:
-        selected=run_preproduction(seed_problems(),[])
-        if not selected.get('available') or not selected['package'].get('sections',{}).get('storyboard',{}).get('shots'):
-            raise ValueError('missing package or storyboard')
-        print('STROYKIT ONE-CLICK PREPRODUCTION TEST: valid draft',flush=True)
+        tested=0
+        with_voice=0
+        for item in seed_problems():
+            selected=run_preproduction([item],[])
+            if not selected.get('available'):
+                raise ValueError('missing candidate '+str(item['id']))
+            pkg=selected['package']
+            shots=pkg.get('sections',{}).get('storyboard',{}).get('shots',[])
+            if not shots or pkg.get('ready_for_approval'):
+                raise ValueError('missing storyboard or unsafe approval '+str(item['id']))
+            if any(shots[i]['end']>shots[i+1]['start'] for i in range(len(shots)-1)):
+                raise ValueError('overlapping shots '+str(item['id']))
+            if pkg['sections']['sound'].get('full_text'):
+                with_voice+=1
+                if pkg['sections']['sound'].get('timing_conflict'):
+                    raise ValueError('voice timing error '+str(item['id']))
+            tested+=1
+        print('STROYKIT ONE-CLICK PREPRODUCTION TEST: '+str(tested)+' drafts, '+str(with_voice)+' narrated variants, no false approvals',flush=True)
     except Exception as exc:
         import traceback
         lines=traceback.extract_tb(exc.__traceback__)
