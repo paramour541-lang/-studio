@@ -78,7 +78,7 @@ def _draft_audio(shot: dict)->dict:
             "music":"Уточнить темп и лицензирование после согласования монтажа.",
             "pause":"Уточнить в сценарии"}
 
-def build_package(strategy: dict)->dict:
+def build_package(strategy: dict, voice: dict | None=None)->dict:
     if not isinstance(strategy,dict) or not isinstance(strategy.get("operations"),list):
         raise ValueError("Нужен корректный результат 14-операционного конструктора")
     results={step["id"]:step["result"] for step in strategy["operations"]}
@@ -99,6 +99,9 @@ def build_package(strategy: dict)->dict:
             "safe_area":"Титры и плашка в пределах безопасной зоны платформы.",
             "shot_status":"draft_requires_precise_staging",
         })
+    voice=voice if isinstance(voice,dict) and voice.get("available") else {}
+    voice_lines=voice.get("lines") or []
+    voice_by_frame={int(item.get("frame") or 0):item for item in voice_lines}
     story=results["07"];idea=results["04"];technical=results["08"]
     origin=str(strategy.get("story_origin") or "unknown")
     output={
@@ -120,8 +123,8 @@ def build_package(strategy: dict)->dict:
           "hook_action":story["storyline"][0]["action"] if story["storyline"] else "",
           "storyline":story["storyline"],
           "ending_action":story["ending"],
-          "exact_narration":"",
-          "narration_status":"not_written",
+          "exact_narration":voice.get("full_text",""),
+          "narration_status":voice.get("status","not_written"),
           "individuality":origin,
           "screenwriting_status":"editorial_outline_not_final_script"
        },
@@ -140,8 +143,14 @@ def build_package(strategy: dict)->dict:
           "total_shots":len(storyboard)
        },
        "sound":{
-          "frame_audio":[_draft_audio(x) for x in storyboard],
-          "narration_status":"not_written",
+          "frame_audio":[{**_draft_audio(x),
+                            "speech_text":voice_by_frame.get(x["number"],{}).get("text",""),
+                            "speech_status":voice_by_frame.get(x["number"],{}).get("speech_state","requires_written_line_or_deliberate_silence"),
+                            "timing_fit":voice_by_frame.get(x["number"],{}).get("timing_fit","not_checked")}
+                            for x in storyboard],
+          "narration_status":voice.get("status","not_written"),
+          "full_text":voice.get("full_text",""),
+          "timing_conflict":bool(voice.get("has_timing_conflicts",False)),
           "final_music":"not_selected"
        },
        "qa":{
@@ -167,7 +176,11 @@ def validate_package(pkg: dict)->list[str]:
     if script.get("individuality")!="problem_specific_draft":
         gaps.append("Адаптировать сценарий под конкретную проблему — сейчас шаблон по товару.")
     if not _str(script.get("exact_narration")):
-        gaps.append("Сформулировать финальный текст озвучки или зафиксировать осознанное решение без диктора.")
+        gaps.append("Написать индивидуальный текст озвучки или зафиксировать сознательное решение без диктора.")
+    elif script.get("narration_status")!="recording_ready_verified":
+        gaps.append("Проверить и утвердить текст озвучки по смыслу, длительности и произношению.")
+    if (sections.get("sound") or {}).get("timing_conflict"):
+        gaps.append("Устранить несовпадение длительности реплик и кадров.")
     director=sections.get("director") or {}
     if director.get("technical_evidence_status")!="verified_by_instructions":
         gaps.append("Проверить технические узлы и применимость товара по инструкции и исходникам.")
