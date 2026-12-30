@@ -17,6 +17,7 @@ from content_standard import catalog as qa_catalog, inspect_project as qa_inspec
 from video_analyzer import analyze as video_analyze, capabilities as video_capabilities
 from strategy_constructor import compose as compose_strategy, OPERATIONS as STRATEGY_OPERATIONS
 from preproduction_contract import build_package as assemble_preproduction
+from preproduction_workflow import construct as run_preproduction
 import base64, binascii, hmac, json, os, re, uuid, urllib.parse, urllib.error
 
 MAX_BODY = 30_500_000  # optional MP4 Base64 + up to 8 JPEGs; authorized endpoint only.
@@ -141,6 +142,17 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/studio/api/projects':
                 rows=db.all('studio_projects',limit=400)
                 return self.send_json({'projects':rows,'count':len(rows)})
+            detail_pre=re.fullmatch(r'/studio/api/preproduction/([0-9a-fA-F-]{36})',path)
+            if detail_pre:
+                project_id=detail_pre.group(1)
+                rows=db.request('studio_projects',{'id':'eq.'+project_id,'select':'*','limit':1}) or []
+                if not rows:return self.send_json({'error':'Проект не найден'},404)
+                events=db.request('studio_events',{'project_id':'eq.'+project_id,
+                    'select':'event_type,summary,snapshot,created_at','order':'created_at.desc',
+                    'limit':100}) or []
+                package=next((e.get('snapshot') for e in events if e.get('event_type')=='preproduction_package_created'),None)
+                return self.send_json({'project':rows[0],'package':package,
+                    'feedback':[e for e in events if e.get('event_type')=='preproduction_revision_requested']})
             qa_match=re.fullmatch(r'/studio/api/projects/([0-9a-fA-F-]{36})/qa',path)
             if qa_match:
                 rows=db.request('studio_projects',{'id':'eq.'+qa_match.group(1),'select':'*','limit':1}) or []
@@ -303,6 +315,58 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.log_error('Strategy constructor failed (details suppressed)')
                 return self.send_json({'error':'Не удалось сформировать предпродакшн'},503)
+        if path=='/studio/api/preproduction/generate':
+            try:
+                db=Supabase()
+                bank=db.all('studio_problem_bank',limit=2000)
+                if not bank:
+                    # Only seed candidates, never describe them as verified observations.
+                    db.add('studio_problem_bank',seed_problems())
+                    bank=db.all('studio_problem_bank',limit=2000)
+                projects=db.all('studio_projects',limit=1000)
+                output=run_preproduction(bank,projects)
+                if not output.get('available'):
+                    return self.send_json(output,409)
+                idea=output['idea'];pre=output['preproduction']
+                pid=str(uuid.uuid4())
+                row={'id':pid,'title':idea['title'],'product_id':idea['product_id'],
+                    'pain_code':idea['pain_code'],'problem':idea['problem'],
+                    'portrait_refs':idea['portrait_refs'],'stage':'preproduction',
+                    'idea':idea,'preproduction':pre,'production':{},'publication':{},'analysis':{}}
+                db.add('studio_projects',[row])
+                db.add('studio_events',[{'id':str(uuid.uuid4()),'project_id':pid,
+                  'event_type':'preproduction_package_created','stage':'preproduction',
+                  'summary':'Черновик пакета предпродакшна; технические пробелы не закрыты.',
+                  'snapshot':output['package']}])
+                return self.send_json({'project_id':pid,'project':row,
+                   'package':output['package'],'note':output['note']},201)
+            except ValueError as exc:
+                return self.send_json({'error':str(exc)},400)
+            except Exception:
+                self.log_error('One-click preproduction creation failed')
+                return self.send_json({'error':'Не удалось сформировать и сохранить предпродакшн'},503)
+        if path=='/studio/api/preproduction/feedback':
+            project_id=payload.get('project_id')
+            comment=payload.get('comment')
+            if not isinstance(project_id,str) or not re.fullmatch(r'[0-9a-fA-F-]{36}',project_id):
+                return self.send_json({'error':'Неверный ID проекта'},400)
+            if not isinstance(comment,str) or not comment.strip() or len(comment)>2000:
+                return self.send_json({'error':'Укажите конкретную правку, не более 2000 символов'},400)
+            try:
+                db=Supabase()
+                project=db.request('studio_projects',{'id':'eq.'+project_id,'select':'id,stage','limit':1}) or []
+                if not project:return self.send_json({'error':'Проект не найден'},404)
+                if project[0].get('stage')!='preproduction':
+                    return self.send_json({'error':'Доработка доступна только на этапе предпродакшна'},409)
+                db.add('studio_events',[{'id':str(uuid.uuid4()),'project_id':project_id,
+                    'event_type':'preproduction_revision_requested','stage':'preproduction',
+                    'summary':'Запрос на доработку предпродакшна.',
+                    'snapshot':{'comment':comment.strip(),'resolved':False}}])
+                return self.send_json({'saved':True,
+                    'note':'Замечание сохранено в истории проекта. Автоматическая доработка ещё не запущена.'},201)
+            except Exception:
+                self.log_error('Preproduction feedback persistence failed')
+                return self.send_json({'error':'Не удалось сохранить замечание'},503)
         if path=='/studio/api/drafts':
             try:return self.send_json(scenario_drafts(payload.get('idea')))
             except ValueError as exc:return self.send_json({'error':str(exc)},400)
