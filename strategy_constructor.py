@@ -208,7 +208,7 @@ def compose(problem):
     situation=str(problem.get("situation") or "").strip()
     if len(situation)<20:raise ValueError("Нужна конкретная ситуация")
     source=str(problem.get("source_url") or "").strip()
-    story,story_origin=choose(problem,PRODUCT_STORIES[pid])
+    story,story_origin=choose_variant(problem,PRODUCT_STORIES[pid])
     mechanic=story["mechanic"]
     promise=story["promise"]
     issue=str(problem.get("consequence") or "").strip()
