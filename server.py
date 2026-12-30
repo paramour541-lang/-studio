@@ -467,6 +467,23 @@ class Handler(BaseHTTPRequestHandler):
             self.log_error('Proposal decision failed')
             return self.send_json({'error':'Could not update proposal. Check migration and proposal ID.'},503)
 
+def smoke_test_strategy():
+    # A local, read-only smoke test of every editorial seed; no DB writes or paid calls.
+    for item in seed_problems():
+        try:
+            draft=compose_strategy(item)
+            assembled=assemble_preproduction(draft)
+            if not assembled.get('sections',{}).get('storyboard',{}).get('shots'):
+                raise ValueError('empty storyboard')
+        except Exception as exc:
+            import traceback
+            lines=traceback.extract_tb(exc.__traceback__)
+            last=lines[-1] if lines else None
+            where=(last.name+':'+str(last.lineno)) if last else 'unknown'
+            print('STROYKIT PREPRODUCTION TEST '+str(item['id'])+' ERROR '+type(exc).__name__+' AT '+where,flush=True)
+            return
+    print('STROYKIT PREPRODUCTION TEST: all source-linked candidates assembled',flush=True)
+
 def log_database_health():
     # Server startup diagnostic: categories only; no secrets, hostnames or private rows.
     state=configuration_status()
@@ -486,6 +503,7 @@ def log_database_health():
         print('STROYKIT DB HEALTH: configuration_error',flush=True)
 
 if __name__=='__main__':
+    smoke_test_strategy()
     log_database_health()
     port=int(os.environ.get('PORT','8765'))
     ThreadingHTTPServer(('0.0.0.0',port),Handler).serve_forever()
