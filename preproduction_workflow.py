@@ -10,6 +10,7 @@ from autonomous_editor import idea_from_problem
 from content_studio import clean_idea
 from strategy_constructor import compose
 from preproduction_contract import build_package
+from preproduction_voice import make_voice_plan, SPEECH
 
 
 def pick_problem(bank, projects):
@@ -42,7 +43,24 @@ def construct(bank,projects):
     if not selection:
         return {"available":False,"reason":"В банке нет новых подходящих проблем; проверьте архив и источники."}
     problem,draft=selection
-    pkg=build_package(draft)
+    voice=make_voice_plan(str(problem.get("id")),draft["storyboard"])
+    if voice.get("available"):
+        # Time is determined by the story and authored lines, never a fixed 14s/6-shot template.
+        # Estimate 12 visible Russian characters per second plus a breathing margin.
+        frames=draft["storyboard"]
+        elapsed=0.0
+        lines=SPEECH[str(problem["id"])]
+        for frame,line in zip(frames,lines):
+            written=line.strip()
+            needed=round(max(1.0 if not written else 1.65,
+                             (len(written)/12.0+0.35) if written else 1.0),2)
+            frame["start"]=round(elapsed,2)
+            elapsed=round(elapsed+needed,2)
+            frame["end"]=elapsed
+        draft["operations"][10]["result"]["duration_sec"]=round(elapsed,2)
+        draft["operations"][10]["result"]["frames"]=frames
+        voice=make_voice_plan(str(problem.get("id")),frames)
+    pkg=build_package(draft,voice)
     idea=clean_idea(idea_from_problem(problem))
     sections=pkg["sections"]
     script=sections["script"]
@@ -68,8 +86,9 @@ def construct(bank,projects):
       "visual_plan":"\n".join(plans),
       "technical_proof":"; ".join(director["technical_checks"]),
       "audio_plan":"\n".join(
-        f'Кадр {x["frame"]}: {x["sfx"]}' for x in sound["frame_audio"]
-      )+"\nТекст озвучки пока не готов.",
+        f'Кадр {x["frame"]}: '+(x.get("speech_text") or "[осознанная тишина/текст не написан]")+
+        "; эффект: "+x["sfx"] for x in sound["frame_audio"]
+      ),
       "product_integration":str(sections["idea"]["product"]["name"]),
       "timing":str(story["duration_sec"])+" с, 9:16",
       "budget":"Платная генерация запрещена до согласования.",
