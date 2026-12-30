@@ -81,10 +81,16 @@ function render(project,pkg){
  el('blocking').innerHTML=gaps.length?'<strong>До утверждения осталось:</strong>'+asList(gaps):'Обязательные пробелы не выявлены. Проверьте содержательный QA.';
  const i=s.idea||{},a=s.script||{},d=s.director||{},sb=s.storyboard||{},sound=s.sound||{},q=s.qa||{};
  el('idea').innerHTML='<p><b>Проблема:</b> '+esc(i.problem?.situation)+'</p><p><b>Товар:</b> '+esc(i.product?.name)+'</p><p><b>Для холодной аудитории:</b> '+esc(i.universal_interest)+'</p><p><b>Главная мысль:</b> '+esc(i.main_idea)+'</p><p><b>Механика:</b> '+esc(i.mechanic?.mechanic_label)+'</p><p class="note">Статус источника: '+esc(i.source_status)+'</p>';
- el('script').innerHTML='<p><b>Первый кадр:</b> '+esc(a.hook_action)+'</p><p><b>Развитие:</b></p>'+asList((a.storyline||[]).map(x=>x.action))+'<p><b>Развязка:</b> '+esc(a.ending_action)+'</p><p class="note">Озвучка: '+esc(a.narration_status)+'</p>';
+ el('script').innerHTML='<p><b>Первый кадр:</b> '+esc(a.hook_action)+'</p><p><b>Развитие:</b></p>'+asList((a.storyline||[]).map(x=>x.action))+'<p><b>Развязка:</b> '+esc(a.ending_action)+'</p>'+
+ '<p><b>Текст озвучки:</b> '+esc(a.exact_narration||'Индивидуальный текст ещё не подготовлен')+'</p>'+
+ '<p class="note">Статус: '+esc(a.narration_status)+'</p>';
  el('director').innerHTML='<p><b>Персонажи:</b> '+esc(d.characters)+'</p><p><b>Локация:</b> '+esc(d.location)+'</p><p><b>Технические проверки:</b></p>'+asList(d.technical_checks||[])+'<p class="note">Техподтверждение: '+esc(d.technical_evidence_status)+'</p>';
  el('frames').innerHTML=(sb.shots||[]).map(f=>'<div class="frame"><b>Кадр '+esc(f.number)+' · '+esc(f.start)+'–'+esc(f.end)+' с · '+esc(f.shot_size)+'</b><p>'+esc(f.action)+'</p><small>Камера: '+esc(f.camera)+'</small></div>').join('');
- el('audio').innerHTML='<p>План эффектов по кадрам:</p>'+asList((sound.frame_audio||[]).map(x=>'Кадр '+x.frame+': '+x.sfx))+'<p class="note">Текст диктора: '+esc(sound.narration_status)+' · Музыка: '+esc(sound.final_music)+'</p>';
+ el('audio').innerHTML='<p>Реплики и эффекты по кадрам:</p>'+asList((sound.frame_audio||[]).map(x=>
+  'Кадр '+x.frame+' ('+esc((x.range_sec||[]).join('–'))+' с): '+
+  (x.speech_status==='intentional_silence'?'Тишина':esc(x.speech_text||'Реплика ещё не написана'))+
+  ' · Эффект: '+esc(x.sfx)))+
+ '<p class="note">Речь: '+esc(sound.narration_status)+' · Музыка: '+esc(sound.final_music)+'</p>';
  el('qa').innerHTML='<p>Стандарт '+esc(q.rubric)+'. '+(gaps.length?'Есть обязательные замечания.':'Обязательные замечания не найдены.')+'</p><p class="note">Проверки готового MP4 здесь не выполняются.</p>';
  el('approve').disabled=!pkg.ready_for_approval;
  el('feedback').hidden=true;
