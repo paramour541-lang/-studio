@@ -1,101 +1,113 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>СТРОЙКИТ — Конструктор контент-стратегии</title>
+<title>СТРОЙКИТ — Предпродакшн</title>
 <style>
-:root{color-scheme:light dark;--bg:#f4f6f7;--card:#fff;--ink:#17212b;--muted:#66727d;--line:#dce2e6;--accent:#287b72;--soft:#eaf3f1;--warn:#fcf1da}
-@media(prefers-color-scheme:dark){:root{--bg:#111719;--card:#1b2528;--ink:#edf3f4;--muted:#a8b5b8;--line:#344246;--accent:#75c7b9;--soft:#233a37;--warn:#433921}}
+:root{color-scheme:light dark;--bg:#f4f6f7;--card:#fff;--ink:#17212b;--muted:#66727d;--line:#dce2e6;--accent:#287b72;--soft:#eaf3f1;--warning:#fcf1da}
+@media(prefers-color-scheme:dark){:root{--bg:#111719;--card:#1b2528;--ink:#edf3f4;--muted:#a8b5b8;--line:#344246;--accent:#75c7b9;--soft:#233a37;--warning:#433921}}
 *{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;margin:0}
-main{max-width:1180px;padding:22px 18px 70px;margin:auto}a{color:var(--accent)}
-h1{font-size:clamp(23px,4vw,36px);margin:7px 0}h2{font-size:20px;margin:12px 0 7px}h3{font-size:15px;margin:8px 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
-.note{font-size:13px;color:var(--muted)}.chip{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:3px 9px;font-size:12px}
-.btn{background:var(--card);color:var(--ink);font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}.btn.main{background:var(--accent);border-color:transparent;color:#fff}.btn:disabled{opacity:.5;cursor:default}
-.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
-select{font:inherit;width:100%;background:var(--card);color:var(--ink);padding:11px;border:1px solid var(--line);border-radius:10px}
-.step{border:1px solid var(--line);padding:13px;border-radius:11px;min-width:0}.step p{margin:8px 0}
-.shot{border-left:3px solid var(--accent);padding:7px 12px;margin:10px 0;background:var(--soft);border-radius:0 10px 10px 0}
-.notice{background:var(--warn);padding:12px;border-radius:10px;font-size:13px}
-details{margin-top:9px}summary{cursor:pointer;font-weight:650}ul{padding-left:22px}
-#status{min-height:20px;margin:10px 0}
+main{max-width:1050px;margin:auto;padding:22px 18px 70px}a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}nav{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin-bottom:24px}
+h1{font-size:clamp(25px,4vw,36px);margin:3px 0 8px}h2{font-size:19px;margin:6px 0 12px}h3{font-size:15px;margin:12px 0 5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:16px}
+.note{font-size:13px;color:var(--muted)}.chip{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:18px;padding:4px 10px;font-size:12px}
+.btn{font:inherit;border:1px solid var(--line);border-radius:10px;padding:11px 16px;cursor:pointer;background:var(--card);color:var(--ink)}
+.btn.main{background:var(--accent);color:white;border-color:transparent}.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.notice{background:var(--warning);padding:13px;border-radius:11px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.frame{padding:13px 15px;border-left:3px solid var(--accent);border-radius:0 10px 10px 0;background:var(--soft);margin-top:10px}
+.frame p{margin:6px 0}.frame small{color:var(--muted)}
+details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:650}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:80px;resize:vertical}
+li{margin:5px 0}#status{min-height:19px;margin-top:10px}
 @media(max-width:750px){.grid{grid-template-columns:1fr}}
 </style></head>
 <body><main>
-<div class="row"><a href="/">Анализ аудитории</a><a href="/studio/strategy">Предпродакшн</a><a href="/studio/production">Продакшн</a><a href="/studio">Проекты</a><a href="/studio/analytics">Аналитика</a></div>
-<h1>Конструктор контент-стратегии</h1>
-<p class="note">14 последовательных операций от исходной проблемы до сценарного пакета. Используются существующий Банк проблем, товарные ограничения, шесть концептов и стандарт v0.3. Продакшн и платные генерации здесь не запускаются.</p>
+<nav>
+<a href="/">Анализ аудитории</a>
+<a href="/studio/strategy"><strong>Предпродакшн</strong></a>
+<a href="/studio/production">Продакшн</a>
+<a href="/studio">Проекты</a>
+<a href="/studio/analytics">Аналитика</a>
+</nav>
+<h1>Предпродакшн</h1>
+<p class="note">Система самостоятельно выбирает следующую ситуацию из Банка проблем, формирует сценарный черновик и сохраняет проект. Никаких платных генераций.</p>
 <section class="card">
-<h2>1. Исходная проблема</h2>
-<p class="note">Выбери проблему из банка или оставь предложенную системой. Редакционные гипотезы не объявляются проверенными фактами.</p>
-<select id="problem" aria-label="Проблемная ситуация"><option value="">Загрузка Банка проблем…</option></select>
-<div class="row" style="margin-top:12px">
- <button class="btn main" id="compose" disabled>Сформировать стратегию и предпродакшн</button>
- <button class="btn" id="refresh">Обновить Банк проблем</button>
-</div>
-<p id="status" role="status" aria-live="polite"></p>
+<div class="row"><button id="generate" class="btn main">Создать предпродакшн</button><a href="/studio/revise" class="note">Переработать существующий проект</a></div>
+<p class="note" id="status" role="status" aria-live="polite"></p>
 </section>
 <section class="card" id="result" hidden>
-<div class="row"><h2 id="title" style="flex:1"></h2><span class="chip" id="state"></span></div>
-<div class="grid">
- <div><h3>Сценарная механика</h3><div id="mechanic"></div></div>
- <div><h3>Стандарт v0.3</h3><div id="qa"></div></div>
+<div class="row" style="justify-content:space-between"><h2 id="projectTitle" style="flex:1"></h2><span class="chip" id="stage"></span></div>
+<p id="source" class="note"></p>
+<div id="blocking" class="notice"></div>
+<h2>1. Идея</h2><div id="idea"></div>
+<h2>2. Сценарий</h2><div id="script"></div>
+<h2>3. Режиссёрский план</h2><div id="director"></div>
+<h2>4. Покадровая раскадровка</h2><div id="frames"></div>
+<h2>5. Звуковой план</h2><div id="audio"></div>
+<h2>6. Проверка v0.3</h2><div id="qa"></div>
+<div class="row" style="margin-top:20px">
+<button id="approve" class="btn main" disabled>Утвердить</button>
+<button id="revise" class="btn">На доработку</button>
 </div>
-<h2>Пакет предпродакшна</h2>
-<p class="note">Пять обязательных разделов и контроль качества. Пока остаются пробелы, статус не может быть «Утверждено».</p>
-<div id="preprod"></div>
-<h2>Полная цепочка из 14 операций</h2>
-<div class="grid" id="steps"></div>
-<h2>Режиссёрская последовательность</h2>
-<div id="shots"></div>
-<p class="notice" id="limitations"></p>
-<div class="row"><button id="copy" class="btn">Скопировать пакет</button></div>
+<p class="note">Утверждение разблокируется только после подтверждения всех обязательных данных и проверки содержания. Наличие текста в карточке не означает, что критерий пройден.</p>
+<div id="feedback" hidden>
+<h3>Что изменить</h3>
+<textarea id="comment" maxlength="2000" placeholder="Например: устранить физически неверный монтажный узел."></textarea>
+<div class="row" style="margin-top:8px"><button class="btn main" id="send">Сохранить замечание</button><button class="btn" id="cancel">Отмена</button></div>
+</div>
+</section>
+<section class="card" id="empty">
+<h2>Как работает система</h2>
+<p>Проблема и источник → товар → сценарная механика → сцены → режиссура → звук → контроль качества. Внутренние 14 операций не требуют ручного ввода.</p>
+<p class="note">Если источники или техническая применимость не подтверждены, система сохраняет черновик с причинами блокировки. Она не выдумывает доказательства.</p>
 </section>
 </main><script>
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let report=null,problems=[];
-async function api(url,method='GET',body){const r=await fetch(url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json();if(!r.ok)throw Error(data.error||'Ошибка запроса');return data}
-function status(s,bad=false){$('status').textContent=s;$('status').style.color=bad?'#bd4848':'var(--accent)'}
-async function load(){
- $('compose').disabled=true;
- try{
-  let result,fallback=false;
-  try {
-    result=await api('/studio/api/problem-bank');
-  } catch(e) {
-    fallback=true;
-    result=await api('/studio/api/problem-bank/seed-preview');
-  }
-  problems=result.items||[];
-  $('problem').innerHTML=problems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.id)+' · '+esc(p.situation)+'</option>').join('');
-  $('compose').disabled=!problems.length;
-  status((fallback?'Supabase недоступна: показаны только исходные редакционные гипотезы. ':'')+
-    'В банке доступно ситуаций: '+problems.length+'. Исходные данные не изменяются.',fallback);
- }catch(e){status('Банк проблем недоступен: '+e.message,true);$('problem').innerHTML='<option value="">Нет данных</option>'}
+const el=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let currentId=null,packageData=null;
+const status=(s,bad=false)=>{el('status').textContent=s;el('status').style.color=bad?'#b24a3b':'var(--accent)'};
+async function api(url,method='GET',body){
+ const res=await fetch(url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+ const data=await res.json();if(!res.ok)throw Error(data.error||data.reason||'Не удалось выполнить операцию');return data;
 }
-function describe(v){
- if(v===null||v===undefined)return 'Нет данных';
- if(typeof v==='string'||typeof v==='number'||typeof v==='boolean')return esc(v);
- if(Array.isArray(v))return v.map(x=>'<li>'+describe(x)+'</li>').join('');
- if(typeof v==='object')return Object.entries(v).map(([k,x])=>'<p><b>'+esc(k)+':</b> '+(Array.isArray(x)?'<ul>'+describe(x)+'</ul>':typeof x==='object'?'<div class="note">'+describe(x)+'</div>':describe(x))+'</p>').join('');
- return '';
+function asList(items){return '<ul>'+(items||[]).map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>'}
+function render(project,pkg){
+ if(!pkg||!pkg.sections){status('Пакет не найден, выбери другой проект.',true);return}
+ currentId=project.id;packageData=pkg;const s=pkg.sections;
+ el('result').hidden=false;el('empty').hidden=true;
+ el('projectTitle').textContent=project.title;el('stage').textContent=pkg.ready_for_approval?'Готов к утверждению':'Черновик — нужны подтверждения';
+ el('source').textContent='Проект '+project.id+' · Источник: '+(pkg.source_problem_id||'не указан')+' · Оригинальные данные не изменяются.';
+ const gaps=pkg.gaps||[];
+ el('blocking').innerHTML=gaps.length?'<strong>До утверждения осталось:</strong>'+asList(gaps):'Обязательные пробелы не выявлены. Проверьте содержательный QA.';
+ const i=s.idea||{},a=s.script||{},d=s.director||{},sb=s.storyboard||{},sound=s.sound||{},q=s.qa||{};
+ el('idea').innerHTML='<p><b>Проблема:</b> '+esc(i.problem?.situation)+'</p><p><b>Товар:</b> '+esc(i.product?.name)+'</p><p><b>Для холодной аудитории:</b> '+esc(i.universal_interest)+'</p><p><b>Главная мысль:</b> '+esc(i.main_idea)+'</p><p><b>Механика:</b> '+esc(i.mechanic?.mechanic_label)+'</p><p class="note">Статус источника: '+esc(i.source_status)+'</p>';
+ el('script').innerHTML='<p><b>Первый кадр:</b> '+esc(a.hook_action)+'</p><p><b>Развитие:</b></p>'+asList((a.storyline||[]).map(x=>x.action))+'<p><b>Развязка:</b> '+esc(a.ending_action)+'</p><p class="note">Озвучка: '+esc(a.narration_status)+'</p>';
+ el('director').innerHTML='<p><b>Персонажи:</b> '+esc(d.characters)+'</p><p><b>Локация:</b> '+esc(d.location)+'</p><p><b>Технические проверки:</b></p>'+asList(d.technical_checks||[])+'<p class="note">Техподтверждение: '+esc(d.technical_evidence_status)+'</p>';
+ el('frames').innerHTML=(sb.shots||[]).map(f=>'<div class="frame"><b>Кадр '+esc(f.number)+' · '+esc(f.start)+'–'+esc(f.end)+' с · '+esc(f.shot_size)+'</b><p>'+esc(f.action)+'</p><small>Камера: '+esc(f.camera)+'</small></div>').join('');
+ el('audio').innerHTML='<p>План эффектов по кадрам:</p>'+asList((sound.frame_audio||[]).map(x=>'Кадр '+x.frame+': '+x.sfx))+'<p class="note">Текст диктора: '+esc(sound.narration_status)+' · Музыка: '+esc(sound.final_music)+'</p>';
+ el('qa').innerHTML='<p>Стандарт '+esc(q.rubric)+'. '+(gaps.length?'Есть обязательные замечания.':'Обязательные замечания не найдены.')+'</p><p class="note">Проверки готового MP4 здесь не выполняются.</p>';
+ el('approve').disabled=!pkg.ready_for_approval;
+ el('feedback').hidden=true;
+ el('result').scrollIntoView({block:'start',behavior:'smooth'});
 }
-function paint(d){
- report=d;$('result').hidden=false;
- $('title').textContent=d.title||'Проект';
- $('state').textContent=d.status==='ready_for_editorial_approval'?'На согласование':'Нужны подтверждения';
- $('mechanic').textContent=d.mechanic||'';
- $('qa').textContent='Предпродакшн: '+(d.qa?.passed??0)+' пройдено, '+(d.qa?.failed?.length??0)+' не пройдено. Это проверка наличия элементов, не внешняя оценка качества.';
- const p=d.preproduction_package||{},sec=p.sections||{};
- const labels={idea:'1. Паспорт идеи',script:'2. Сценарий',director:'3. Режиссёрский и технический план',storyboard:'4. Подробная раскадровка',sound:'5. Звуковой план',qa:'6. Контроль качества'};
- $('preprod').innerHTML='<p class="notice">'+(p.ready_for_approval?'Пакет можно передавать на утверждение.':'Черновик: ещё нельзя утверждать или отправлять в производство.')+'</p>'+
- Object.entries(labels).map(([id,label])=>'<details class="card"><summary>'+esc(label)+'</summary>'+describe(sec[id]||{})+'</details>').join('')+
- '<h3>Что осталось до утверждения</h3>'+(p.gaps?.length?'<ul>'+p.gaps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>Неподтверждённых пробелов не обнаружено.</p>');
- $('steps').innerHTML=(d.operations||[]).map(op=>'<article class="step"><span class="chip">Этап '+esc(op.id)+'</span><h3>'+esc(op.name)+'</h3><details><summary>Посмотреть результат</summary>'+describe(op.result)+'</details></article>').join('');
- $('shots').innerHTML=(d.storyboard||[]).map(f=>'<div class="shot"><b>Кадр '+esc(f.number)+' · '+esc(f.start)+'–'+esc(f.end)+' с · '+esc(f.purpose)+'</b><p>'+esc(f.action)+'</p><p class="note">Камера: '+esc(f.camera)+' · Звук: '+esc(f.sound)+'</p></div>').join('');
- $('limitations').textContent=d.note||'';
+async function loadProject(id){
+ const d=await api('/studio/api/preproduction/'+encodeURIComponent(id));
+ render(d.project,d.package);status('Загружен сохранённый проект.');
 }
-$('compose').onclick=async()=>{const id=$('problem').value;if(!id)return status('Нет выбранной проблемы',true);$('compose').disabled=true;status('');try{const d=await api('/studio/api/strategy/compose','POST',{problem_id:id});paint(d);status('Редакционная структура сформирована. Технические подтверждения и финальная озвучка ещё требуют работы.')}catch(e){status(e.message,true)}finally{$('compose').disabled=false}};
-$('refresh').onclick=load;
-$('copy').onclick=async()=>{if(!report)return;try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));status('Пакет скопирован.')}catch(e){status('Не удалось скопировать.',true)}};
-load();
+el('generate').onclick=async()=>{
+ el('generate').disabled=true;status('Формирую и сохраняю черновик…');
+ try{const d=await api('/studio/api/preproduction/generate','POST',{});render(d.project,d.package);status('Черновик сохранён в «Проекты».')}
+ catch(e){status(e.message,true)}
+ finally{el('generate').disabled=false}
+};
+el('revise').onclick=()=>{el('feedback').hidden=false;el('comment').focus()};
+el('cancel').onclick=()=>{el('feedback').hidden=true;el('comment').value=''};
+el('send').onclick=async()=>{
+ const comment=el('comment').value.trim();if(!comment)return status('Напиши, что изменить.',true);
+ el('send').disabled=true;
+ try{const r=await api('/studio/api/preproduction/feedback','POST',{project_id:currentId,comment});status(r.note);el('feedback').hidden=true;el('comment').value=''}
+ catch(e){status(e.message,true)}finally{el('send').disabled=false}
+};
+const params=new URLSearchParams(location.search);
+if(params.has('project'))loadProject(params.get('project')).catch(e=>status(e.message,true));
 </script></body></html>
